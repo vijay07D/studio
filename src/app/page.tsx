@@ -13,7 +13,7 @@ import {
   XCircle,
   Search,
 } from 'lucide-react';
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -113,6 +113,7 @@ export default function DashboardPage() {
   );
   const [manualAnalysisResult, setManualAnalysisResult] = useState<AnalyzeMessageOutput | null>(null);
   const [isManualLoading, setIsManualLoading] = useState(false);
+  const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof manualAnalysisSchema>>({
@@ -122,42 +123,33 @@ export default function DashboardPage() {
     },
   });
 
-  useEffect(() => {
-    const analyzeAllMessages = async () => {
-      const messagesToAnalyze = messages.filter(msg => !msg.analysis && !msg.isLoading && !msg.error);
-      if (messagesToAnalyze.length === 0) return;
+  const handleAnalyzeMessage = useCallback(async (messageId: string) => {
+    const messageToAnalyze = messages.find(m => m.id === messageId);
+    if (!messageToAnalyze) return;
 
-      messagesToAnalyze.forEach(msg => {
-        setMessages(prev => 
-          prev.map(m => m.id === msg.id ? { ...m, isLoading: true } : m)
-        );
+    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isLoading: true, error: false } : m));
+
+    try {
+      const result = await analyzeMessageForScam({
+        messageContent: messageToAnalyze.content,
+        sourceApp: messageToAnalyze.source,
+        sender: messageToAnalyze.sender,
       });
-
-      await Promise.all(
-        messagesToAnalyze.map(async (msgToAnalyze) => {
-          try {
-            const result = await analyzeMessageForScam({
-              messageContent: msgToAnalyze.content,
-              sourceApp: msgToAnalyze.source,
-              sender: msgToAnalyze.sender,
-            });
-            setMessages(prev => 
-              prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, analysis: result, error: false } : m)
-            );
-          } catch (error) {
-            console.error(`Error analyzing message ${msgToAnalyze.id}:`, error);
-            setMessages(prev => 
-              prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
-            );
-          }
-        })
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, isLoading: false, analysis: result, error: false } : m)
       );
-    };
-    
-    analyzeAllMessages();
-    // We only want to run this once on mount to kick off the analysis of pre-loaded messages.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    } catch (error) {
+      console.error(`Error analyzing message ${messageId}:`, error);
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, isLoading: false, error: true } : m)
+      );
+      toast({
+        variant: 'destructive',
+        title: 'Analysis Failed',
+        description: 'An unexpected error occurred during analysis. This may be due to API rate limits.',
+      });
+    }
+  }, [messages, toast]);
 
 
   const chartData = useMemo(() => {
@@ -199,11 +191,12 @@ export default function DashboardPage() {
     }
   }
 
-  const { scams, safe } = useMemo(() => {
+  const { scams, safe, analyzedCount } = useMemo(() => {
     const analyzedMessages = messages.filter(m => m.analysis);
     return {
       scams: analyzedMessages.filter(m => m.analysis?.isScam).length,
-      safe: analyzedMessages.filter(m => !m.analysis?.isScam).length
+      safe: analyzedMessages.filter(m => !m.analysis?.isScam).length,
+      analyzedCount: analyzedMessages.length,
     }
   }, [messages]);
 
@@ -224,7 +217,7 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold">{scams}</div>
               <p className="text-xs text-muted-foreground">
-                Total potential threats found
+                From {analyzedCount} analyzed messages
               </p>
             </CardContent>
           </Card>
@@ -236,7 +229,7 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold">{safe}</div>
               <p className="text-xs text-muted-foreground">
-                Total legitimate messages
+                From {analyzedCount} analyzed messages
               </p>
             </CardContent>
           </Card>
@@ -265,7 +258,7 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>Real-time Message Feed</CardTitle>
             <CardDescription>
-              Incoming messages from your connected apps are analyzed automatically.
+              Incoming messages from your connected apps. Click "Analyze" to check for threats.
             </CardDescription>
           </CardHeader>
           <CardContent className="max-h-[600px] overflow-y-auto">
@@ -278,7 +271,7 @@ export default function DashboardPage() {
                   <TableHead className="w-[150px] text-center">Category</TableHead>
                   <TableHead className="w-[150px] text-right">Status</TableHead>
                   <TableHead className="w-[120px] text-right">Received</TableHead>
-                  <TableHead className="w-[120px] text-right">Details</TableHead>
+                  <TableHead className="w-[120px] text-center">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -304,20 +297,14 @@ export default function DashboardPage() {
                           {message.content}
                         </TableCell>
                         <TableCell className="text-center">
-                          {message.isLoading ? (
-                            <div className='flex items-center justify-center'><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                          ) : analysis?.isScam ? (
+                           {analysis?.isScam ? (
                             <span className="font-medium text-destructive">{analysis.scamCategory || 'Uncategorized'}</span>
                           ) : (
-                            '-'
+                            <span className='text-muted-foreground'>-</span>
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          {message.isLoading ? (
-                            <div className='flex items-center justify-end text-sm text-muted-foreground'>
-                              Analyzing...
-                            </div>
-                          ) : message.error ? (
+                          {message.error ? (
                             <div className="flex items-center justify-end gap-2 text-destructive">
                               <XCircle className="h-4 w-4" />
                               <span>Analysis Failed</span>
@@ -327,21 +314,25 @@ export default function DashboardPage() {
                               <AlertCircle className="h-4 w-4" />
                               <span>Risk Detected</span>
                             </div>
-                          ) : (
+                          ) : analysis ? (
                             <div className="flex items-center justify-end gap-2 text-green-600">
                               <ShieldCheck className="h-4 w-4" />
                               <span>Safe</span>
+                            </div>
+                          ) : (
+                             <div className="flex items-center justify-end gap-2 text-muted-foreground">
+                              <span>Not Scanned</span>
                             </div>
                           )}
                         </TableCell>
                         <TableCell className="text-right text-sm text-muted-foreground">
                           {formatDistanceToNow(new Date(message.timestamp), { addSuffix: true })}
                         </TableCell>
-                        <TableCell className="text-right">
-                          {!message.isLoading && analysis && (
-                            <Dialog>
+                        <TableCell className="text-center">
+                          {analysis ? (
+                             <Dialog open={activeDialog === message.id} onOpenChange={(isOpen) => !isOpen && setActiveDialog(null)}>
                               <DialogTrigger asChild>
-                                <Button variant="ghost" size="sm">
+                                <Button variant="ghost" size="sm" onClick={() => setActiveDialog(message.id)}>
                                   <Info className="mr-2 h-4 w-4" /> View
                                 </Button>
                               </DialogTrigger>
@@ -373,6 +364,17 @@ export default function DashboardPage() {
                                 </div>
                               </DialogContent>
                             </Dialog>
+                          ) : (
+                            <Button variant="outline" size="sm" disabled={message.isLoading} onClick={() => handleAnalyzeMessage(message.id)}>
+                              {message.isLoading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <Search className="mr-2 h-4 w-4" />
+                                  Analyze
+                                </>
+                              )}
+                            </Button>
                           )}
                         </TableCell>
                       </TableRow>
@@ -430,7 +432,7 @@ export default function DashboardPage() {
                 ) : (
                     <div className="flex h-[250px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
                     <ShieldCheck className="h-12 w-12 text-muted-foreground" />
-                    <p className="mt-4 text-sm text-muted-foreground">No threats detected yet.</p>
+                    <p className="mt-4 text-sm text-muted-foreground">Scan messages to see results.</p>
                     </div>
                 )}
             </CardContent>
@@ -462,11 +464,11 @@ export default function DashboardPage() {
                         </FormItem>
                     )}
                     />
-                    <Button type="submit" disabled={isManualLoading}>
+                    <Button type="submit" disabled={isManualLoading} className="w-full">
                     {isManualLoading ? (
-                        <Loader2 className="mr-2 animate-spin" />
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
-                        <Search className="mr-2" />
+                        <Search className="mr-2 h-4 w-4" />
                     )}
                     Analyze Text
                     </Button>
