@@ -18,7 +18,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative flex min-h-screen flex-col bg-background">
       <SiteSidebar />
-      <div className="flex flex-1 flex-col md:pl-[var(--sidebar-width-icon)] group-data-[state=expanded]/sidebar:md:pl-[var(--sidebar-width)] transition-[padding-left] duration-200 ease-linear">
+      <div className="flex flex-1 flex-col md:pl-[56px] group-data-[state=expanded]/sidebar:md:pl-[256px] transition-[padding-left] duration-300">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
           <Sheet open={openMobile} onOpenChange={setOpenMobile}>
             <SheetTrigger asChild>

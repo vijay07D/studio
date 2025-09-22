@@ -13,7 +13,7 @@ import {
   XCircle,
   Search,
 } from 'lucide-react';
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -50,8 +50,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogDescription,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -107,7 +107,7 @@ export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>(() => 
     MOCK_MESSAGES.map((msg) => ({
       ...msg,
-      isLoading: false, // Set to false initially
+      isLoading: false, 
       error: false,
     })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
   );
@@ -121,39 +121,43 @@ export default function DashboardPage() {
       content: '',
     },
   });
-  
-  const analyzeSingleMessage = useCallback(async (msgToAnalyze: MessageWithAnalysis) => {
-    setMessages(prev => 
-      prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: true, error: false } : m)
-    );
-
-    try {
-      const result = await analyzeMessageForScam({
-        messageContent: msgToAnalyze.content,
-        sourceApp: msgToAnalyze.source,
-        sender: msgToAnalyze.sender,
-      });
-      setMessages(prev => 
-        prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, analysis: result, error: false } : m)
-      );
-    } catch (error) {
-      console.error(`Error analyzing message ${msgToAnalyze.id}:`, error);
-      setMessages(prev => 
-        prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
-      );
-    }
-  }, []);
 
   useEffect(() => {
-    // Analyze all messages that don't have an analysis yet
-    messages.forEach(msg => {
-      if (!msg.analysis && !msg.isLoading && !msg.error) {
-        analyzeSingleMessage(msg);
-      }
-    });
-    // We want this to run as messages are updated, but only to fire off the analysis.
-    // The analysis function itself is stable due to useCallback.
-  }, [messages, analyzeSingleMessage]);
+    const analyzeAllMessages = async () => {
+      const messagesToAnalyze = messages.filter(msg => !msg.analysis && !msg.isLoading && !msg.error);
+      if (messagesToAnalyze.length === 0) return;
+
+      messagesToAnalyze.forEach(msg => {
+        setMessages(prev => 
+          prev.map(m => m.id === msg.id ? { ...m, isLoading: true } : m)
+        );
+      });
+
+      await Promise.all(
+        messagesToAnalyze.map(async (msgToAnalyze) => {
+          try {
+            const result = await analyzeMessageForScam({
+              messageContent: msgToAnalyze.content,
+              sourceApp: msgToAnalyze.source,
+              sender: msgToAnalyze.sender,
+            });
+            setMessages(prev => 
+              prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, analysis: result, error: false } : m)
+            );
+          } catch (error) {
+            console.error(`Error analyzing message ${msgToAnalyze.id}:`, error);
+            setMessages(prev => 
+              prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
+            );
+          }
+        })
+      );
+    };
+    
+    analyzeAllMessages();
+    // We only want to run this once on mount to kick off the analysis of pre-loaded messages.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 
   const chartData = useMemo(() => {
@@ -496,5 +500,3 @@ export default function DashboardPage() {
     </main>
   );
 }
-
-    
