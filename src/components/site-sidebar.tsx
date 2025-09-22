@@ -5,7 +5,6 @@ import {
   QrCode,
   Link2,
   LayoutDashboard,
-  FileImage,
   Video,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -19,14 +18,12 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarTrigger,
 } from '@/components/ui/sidebar';
 
 const menuItems = [
   { href: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/connections', icon: Link2, label: 'Connections' },
   { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
-  { href: '/deepfake-detector', icon: FileImage, label: 'Image Deepfakes' },
   { href: '/video-deepfake-detector', icon: Video, label: 'Video/Voice Deepfakes' },
   { href: '/trust-score', icon: ShieldCheck, label: 'Trust Score' },
 ];
@@ -42,8 +39,6 @@ export function SiteSidebar() {
           <span className="truncate text-lg font-semibold text-foreground">
             GuardianEye
           </span>
-          <div className="flex-1" />
-          <SidebarTrigger className="ml-auto hidden md:flex" />
         </div>
       </SidebarHeader>
       <SidebarContent>
