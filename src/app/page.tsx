@@ -13,7 +13,7 @@ import {
   XCircle,
   Search,
 } from 'lucide-react';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -103,9 +103,6 @@ const SourceIcon = ({ source }: { source: string }) => {
   }
 };
 
-// Utility function to introduce a delay
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>(() => 
     MOCK_MESSAGES.map((msg) => ({
@@ -116,7 +113,7 @@ export default function DashboardPage() {
   );
   const [manualAnalysisResult, setManualAnalysisResult] = useState<AnalyzeMessageOutput | null>(null);
   const [isManualLoading, setIsManualLoading] = useState(false);
-  const [activeDialog, setActiveDialog] = useState<string | null>(null);
+  const [activeDialogMessage, setActiveDialogMessage] = useState<MessageWithAnalysis | null>(null);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof manualAnalysisSchema>>({
@@ -125,42 +122,35 @@ export default function DashboardPage() {
       content: '',
     },
   });
-  
-  useEffect(() => {
-    const analyzeAllMessages = async () => {
-      for (const messageToAnalyze of messages) {
-        if (!messageToAnalyze.analysis && !messageToAnalyze.error) {
-          setMessages(prev => prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: true } : m));
-          try {
-            const result = await analyzeMessageForScam({
-              messageContent: messageToAnalyze.content,
-              sourceApp: messageToAnalyze.source,
-              sender: messageToAnalyze.sender,
-            });
-            setMessages(prev => 
-              prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: false, analysis: result } : m)
-            );
-          } catch (error) {
-            console.error(`Error analyzing message ${messageToAnalyze.id}:`, error);
-            setMessages(prev => 
-              prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
-            );
-             toast({
-              variant: 'destructive',
-              title: 'Analysis Failed',
-              description: 'An API error occurred. Please check your quota.',
-            });
-          }
-          // Wait for a second before the next API call to respect rate limits
-          await sleep(1200); 
-        }
-      }
-    };
 
-    analyzeAllMessages();
-    // We only want this to run once on mount, so we pass an empty dependency array.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const handleAnalyze = useCallback(async (messageId: string) => {
+    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isLoading: true, error: false } : m));
+    
+    const messageToAnalyze = messages.find(m => m.id === messageId);
+
+    if (!messageToAnalyze) return;
+
+    try {
+      const result = await analyzeMessageForScam({
+        messageContent: messageToAnalyze.content,
+        sourceApp: messageToAnalyze.source,
+        sender: messageToAnalyze.sender,
+      });
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, isLoading: false, analysis: result } : m)
+      );
+    } catch (error) {
+      console.error(`Error analyzing message ${messageId}:`, error);
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, isLoading: false, error: true } : m)
+      );
+       toast({
+        variant: 'destructive',
+        title: 'Analysis Failed',
+        description: 'A Google Generative AI error occurred. This is likely due to API rate limits.',
+      });
+    }
+  }, [messages, toast]);
 
 
   const chartData = useMemo(() => {
@@ -311,19 +301,18 @@ export default function DashboardPage() {
                            {analysis?.isScam ? (
                             <span className="font-medium text-destructive">{analysis.scamCategory || 'Uncategorized'}</span>
                           ) : (
-                            <span className='text-muted-foreground'>-</span>
+                            analysis ? <span className="text-muted-foreground">-</span> : null
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          {message.isLoading ? (
+                           {message.isLoading ? (
                             <div className="flex items-center justify-end gap-2 text-muted-foreground">
-                              <Loader2 className="h-4 w-4 animate-spin" />
                               <span>Analyzing...</span>
                             </div>
                           ) : message.error ? (
                             <div className="flex items-center justify-end gap-2 text-destructive">
                               <XCircle className="h-4 w-4" />
-                              <span>Analysis Failed</span>
+                              <span>Failed</span>
                             </div>
                           ) : analysis?.isScam ? (
                             <div className="flex items-center justify-end gap-2 text-destructive">
@@ -346,9 +335,9 @@ export default function DashboardPage() {
                         </TableCell>
                         <TableCell className="text-center">
                           {analysis ? (
-                             <Dialog open={activeDialog === message.id} onOpenChange={(isOpen) => !isOpen && setActiveDialog(null)}>
+                             <Dialog open={activeDialogMessage?.id === message.id} onOpenChange={(isOpen) => !isOpen && setActiveDialogMessage(null)}>
                               <DialogTrigger asChild>
-                                <Button variant="ghost" size="sm" onClick={() => setActiveDialog(message.id)}>
+                                <Button variant="ghost" size="sm" onClick={() => setActiveDialogMessage(message)}>
                                   <Info className="mr-2 h-4 w-4" /> View
                                 </Button>
                               </DialogTrigger>
@@ -381,8 +370,13 @@ export default function DashboardPage() {
                               </DialogContent>
                             </Dialog>
                           ) : (
-                            <Button variant="outline" size="sm" disabled={true}>
-                              <Loader2 className="h-4 w-4 animate-spin" />
+                            <Button variant="outline" size="sm" disabled={message.isLoading} onClick={() => handleAnalyze(message.id)}>
+                              {message.isLoading ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              ) : (
+                                <Search className="mr-2 h-4 w-4" />
+                              )}
+                              Analyze
                             </Button>
                           )}
                         </TableCell>
