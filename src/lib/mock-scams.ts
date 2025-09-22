@@ -52,4 +52,12 @@ export const MOCK_MESSAGES = [
       'Hello, we were impressed by your profile on LinkedIn and would like to offer you a remote Data Analyst position with a starting salary of $120,000/year. To proceed, please purchase your work equipment through our designated vendor link: http://techcorp-equipment-portal.com',
     isScam: true,
   },
+    {
+    id: '7',
+    title: 'Unusual Login Attempt',
+    sender: '@yoursocialapp_support',
+    source: 'social-media',
+    content: 'We noticed a login to your account from a new device. If this wasn\'t you, please secure your account here: http://yoursocialapp-support.co/security-check',
+    isScam: true,
+  },
 ];
