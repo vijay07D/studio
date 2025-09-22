@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   Link as LinkIcon,
   Loader2,
@@ -10,9 +11,13 @@ import {
   Upload,
 } from 'lucide-react';
 import Image from 'next/image';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
+import Webcam from 'react-webcam';
 import { z } from 'zod';
+import { useToast } from '@/hooks/use-toast';
+import { readFileAsDataURL } from '@/lib/utils';
+import jsQR from 'jsqr';
 
 import type { AnalyzeQrCodeContentOutput } from '@/ai/flows/analyze-qr-code-content';
 import { analyzeQrCodeContent } from '@/ai/flows/analyze-qr-code-content';
@@ -34,9 +39,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { useToast } from '@/hooks/use-toast';
-import { readFileAsDataURL } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = [
@@ -67,6 +71,8 @@ export default function QrScannerPage() {
   const [preview, setPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const webcamRef = useRef<Webcam>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -74,6 +80,44 @@ export default function QrScannerPage() {
 
   const { register, handleSubmit, watch, setValue } = form;
   const watchedFiles = watch('image');
+
+  useEffect(() => {
+    navigator.mediaDevices
+      .getUserMedia({ video: true })
+      .then((stream) => {
+        setHasCameraPermission(true);
+        stream.getTracks().forEach(track => track.stop());
+      })
+      .catch(() => {
+        setHasCameraPermission(false);
+      });
+  }, []);
+
+  const captureAndAnalyze = useCallback(async () => {
+    if (isLoading || !webcamRef.current) return;
+  
+    const imageSrc = webcamRef.current.getScreenshot();
+    if (!imageSrc) return;
+  
+    setIsLoading(true);
+    setAnalysisResult(null);
+    setPreview(imageSrc);
+  
+    try {
+      const result = await analyzeQrCodeContent({ qrCodeDataUri: imageSrc });
+      setAnalysisResult(result);
+    } catch (error) {
+      console.error('Error analyzing QR code from camera:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Analysis Failed',
+        description:
+          'Could not analyze the QR code from camera. Please try again.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [webcamRef, toast, isLoading]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -109,80 +153,125 @@ export default function QrScannerPage() {
   }
 
   const isSafe = analysisResult ? analysisResult.isSafe : false;
-
+  
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
       <PageHeader
         title="QR Code Scanner"
-        description="Securely scan QR codes by uploading an image to check for malicious links before you visit them."
+        description="Securely scan QR codes by uploading an image or using your camera to check for malicious links."
       />
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Upload QR Code</CardTitle>
+            <CardTitle>Scan or Upload QR Code</CardTitle>
             <CardDescription>
-              Select a QR code image from your device to begin analysis.
+              Use your device's camera or upload an image to analyze a QR code.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                <FormField
-                  control={form.control}
-                  name="image"
-                  render={() => (
-                    <FormItem>
-                      <FormControl>
-                        <div
-                          className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 hover:bg-muted/80"
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          <Input
-                            {...register('image')}
-                            type="file"
-                            accept={ACCEPTED_IMAGE_TYPES.join(',')}
-                            className="hidden"
-                            ref={fileInputRef}
-                            onChange={handleFileChange}
-                          />
-                          {preview ? (
-                            <Image
-                              src={preview}
-                              alt="QR code preview"
-                              width={200}
-                              height={200}
-                              className="h-full w-full rounded-lg object-contain p-4"
-                            />
-                          ) : (
-                            <div className="text-center">
-                              <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                              <p className="mt-2 text-sm text-muted-foreground">
-                                <span className="font-semibold text-primary">
-                                  Click to upload
-                                </span>{' '}
-                                or drag and drop
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                QR Code image (PNG, JPG, etc.)
-                              </p>
+            <Tabs defaultValue="camera">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="camera" disabled={!hasCameraPermission}>
+                  <Camera className="mr-2 h-4 w-4" /> Camera
+                </TabsTrigger>
+                <TabsTrigger value="upload">
+                  <Upload className="mr-2 h-4 w-4" /> Upload
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="camera" className="mt-4">
+                <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
+                  {hasCameraPermission === undefined && (
+                     <div className="flex h-full items-center justify-center bg-muted">
+                        <Loader2 className="h-8 w-8 animate-spin" />
+                     </div>
+                  )}
+                  {hasCameraPermission === false && (
+                    <div className="flex h-full flex-col items-center justify-center bg-muted p-4 text-center">
+                       <AlertCircle className="h-8 w-8 text-destructive" />
+                       <p className="mt-2 font-medium">Camera access denied.</p>
+                       <p className="text-sm text-muted-foreground">Please enable camera permissions in your browser settings to use this feature.</p>
+                     </div>
+                  )}
+                  {hasCameraPermission && (
+                    <Webcam
+                      audio={false}
+                      ref={webcamRef}
+                      screenshotFormat="image/jpeg"
+                      className="h-full w-full object-cover"
+                      videoConstraints={{ facingMode: 'environment' }}
+                    />
+                  )}
+                </div>
+                 <Button onClick={captureAndAnalyze} disabled={isLoading || !hasCameraPermission} className="mt-4 w-full">
+                   {isLoading ? (
+                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                   ) : (
+                     <QrCode className="mr-2 h-4 w-4" />
+                   )}
+                   Scan from Camera
+                 </Button>
+               </TabsContent>
+              <TabsContent value="upload" className="mt-4">
+                <Form {...form}>
+                  <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                    <FormField
+                      control={form.control}
+                      name="image"
+                      render={() => (
+                        <FormItem>
+                          <FormControl>
+                            <div
+                              className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 hover:bg-muted/80"
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <Input
+                                {...register('image')}
+                                type="file"
+                                accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                                className="hidden"
+                                ref={fileInputRef}
+                                onChange={handleFileChange}
+                              />
+                              {preview && !isLoading ? (
+                                <Image
+                                  src={preview}
+                                  alt="QR code preview"
+                                  width={200}
+                                  height={200}
+                                  className="h-full w-full rounded-lg object-contain p-4"
+                                />
+                              ) : (
+                                <div className="text-center">
+                                  <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
+                                  <p className="mt-2 text-sm text-muted-foreground">
+                                    <span className="font-semibold text-primary">
+                                      Click to upload
+                                    </span>{' '}
+                                    or drag and drop
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    QR Code image (PNG, JPG, etc.)
+                                  </p>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" disabled={isLoading || !watchedFiles?.length}>
-                  {isLoading ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <QrCode className="mr-2 h-4 w-4" />
-                  )}
-                  Scan QR Code
-                </Button>
-              </form>
-            </Form>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" disabled={isLoading || !watchedFiles?.length} className="w-full">
+                      {isLoading ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <QrCode className="mr-2 h-4 w-4" />
+                      )}
+                      Scan from Upload
+                    </Button>
+                  </form>
+                </Form>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 
