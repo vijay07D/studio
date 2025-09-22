@@ -43,7 +43,7 @@ export function SiteSidebar() {
             GuardianEye
           </span>
           <div className="flex-1" />
-          <SidebarTrigger className="ml-auto" />
+          <SidebarTrigger className="ml-auto hidden md:flex" />
         </div>
       </SidebarHeader>
       <SidebarContent>
