@@ -13,7 +13,7 @@ import {
   XCircle,
   Search,
 } from 'lucide-react';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -103,6 +103,9 @@ const SourceIcon = ({ source }: { source: string }) => {
   }
 };
 
+// Utility function to introduce a delay
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>(() => 
     MOCK_MESSAGES.map((msg) => ({
@@ -122,34 +125,42 @@ export default function DashboardPage() {
       content: '',
     },
   });
+  
+  useEffect(() => {
+    const analyzeAllMessages = async () => {
+      for (const messageToAnalyze of messages) {
+        if (!messageToAnalyze.analysis && !messageToAnalyze.error) {
+          setMessages(prev => prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: true } : m));
+          try {
+            const result = await analyzeMessageForScam({
+              messageContent: messageToAnalyze.content,
+              sourceApp: messageToAnalyze.source,
+              sender: messageToAnalyze.sender,
+            });
+            setMessages(prev => 
+              prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: false, analysis: result } : m)
+            );
+          } catch (error) {
+            console.error(`Error analyzing message ${messageToAnalyze.id}:`, error);
+            setMessages(prev => 
+              prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
+            );
+             toast({
+              variant: 'destructive',
+              title: 'Analysis Failed',
+              description: 'An API error occurred. Please check your quota.',
+            });
+          }
+          // Wait for a second before the next API call to respect rate limits
+          await sleep(1200); 
+        }
+      }
+    };
 
-  const handleAnalyzeMessage = useCallback(async (messageId: string) => {
-    const messageToAnalyze = messages.find(m => m.id === messageId);
-    if (!messageToAnalyze) return;
-
-    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isLoading: true, error: false } : m));
-
-    try {
-      const result = await analyzeMessageForScam({
-        messageContent: messageToAnalyze.content,
-        sourceApp: messageToAnalyze.source,
-        sender: messageToAnalyze.sender,
-      });
-      setMessages(prev => 
-        prev.map(m => m.id === messageId ? { ...m, isLoading: false, analysis: result, error: false } : m)
-      );
-    } catch (error) {
-      console.error(`Error analyzing message ${messageId}:`, error);
-      setMessages(prev => 
-        prev.map(m => m.id === messageId ? { ...m, isLoading: false, error: true } : m)
-      );
-      toast({
-        variant: 'destructive',
-        title: 'Analysis Failed',
-        description: 'An unexpected error occurred during analysis. This may be due to API rate limits.',
-      });
-    }
-  }, [messages, toast]);
+    analyzeAllMessages();
+    // We only want this to run once on mount, so we pass an empty dependency array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 
   const chartData = useMemo(() => {
@@ -304,7 +315,12 @@ export default function DashboardPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          {message.error ? (
+                          {message.isLoading ? (
+                            <div className="flex items-center justify-end gap-2 text-muted-foreground">
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <span>Analyzing...</span>
+                            </div>
+                          ) : message.error ? (
                             <div className="flex items-center justify-end gap-2 text-destructive">
                               <XCircle className="h-4 w-4" />
                               <span>Analysis Failed</span>
@@ -365,15 +381,8 @@ export default function DashboardPage() {
                               </DialogContent>
                             </Dialog>
                           ) : (
-                            <Button variant="outline" size="sm" disabled={message.isLoading} onClick={() => handleAnalyzeMessage(message.id)}>
-                              {message.isLoading ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <>
-                                  <Search className="mr-2 h-4 w-4" />
-                                  Analyze
-                                </>
-                              )}
+                            <Button variant="outline" size="sm" disabled={true}>
+                              <Loader2 className="h-4 w-4 animate-spin" />
                             </Button>
                           )}
                         </TableCell>
