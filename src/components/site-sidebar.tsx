@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   QrCode,
   Settings,
+  Link2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -26,7 +27,7 @@ const menuItems = [
   { href: '/deepfake-detector', icon: ImageIcon, label: 'Deepfake Detector' },
   { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
   { href: '/simulation', icon: FlaskConical, label: 'Scam Simulation' },
-  { href: '/connections', icon: Settings, label: 'Connections' },
+  { href: '/connections', icon: Link2, label: 'Connections' },
 ];
 
 export function SiteSidebar() {

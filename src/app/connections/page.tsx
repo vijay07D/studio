@@ -7,6 +7,7 @@ import {
   Instagram,
   Facebook,
   Twitter,
+  Send,
 } from 'lucide-react';
 
 import { PageHeader } from '@/components/page-header';
@@ -23,6 +24,7 @@ const connectionApps = [
   { id: 'gmail', name: 'Gmail', icon: Mail, category: 'Email' },
   { id: 'sms', name: 'SMS/Messages', icon: MessageSquare, category: 'Messaging' },
   { id: 'whatsapp', name: 'WhatsApp', icon: MessageSquare, category: 'Messaging' },
+  { id: 'telegram', name: 'Telegram', icon: Send, category: 'Messaging' },
   { id: 'instagram', name: 'Instagram', icon: Instagram, category: 'Social Media' },
   { id: 'facebook', name: 'Facebook', icon: Facebook, category: 'Social Media' },
   { id: 'twitter', name: 'X (Twitter)', icon: Twitter, category: 'Social Media' },
@@ -33,7 +35,8 @@ export default function ConnectionsPage() {
     {
       gmail: true,
       sms: true,
-      whatsapp: false,
+      whatsapp: true,
+      telegram: false,
     }
   );
 

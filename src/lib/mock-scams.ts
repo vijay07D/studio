@@ -60,4 +60,12 @@ export const MOCK_MESSAGES = [
     content: 'We noticed a login to your account from a new device. If this wasn\'t you, please secure your account here: http://yoursocialapp-support.co/security-check',
     isScam: true,
   },
+  {
+    id: '8',
+    title: 'Crypto Investment Opportunity',
+    sender: 'Maria on WhatsApp',
+    source: 'whatsapp',
+    content: 'Hi! I made a fortune with this new crypto. You can too! Just sign up on this platform and deposit some funds to get started, you wont regret it! Link: https://super-crypto-gains.net',
+    isScam: true,
+  },
 ];
