@@ -107,7 +107,7 @@ export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>(() => 
     MOCK_MESSAGES.map((msg) => ({
       ...msg,
-      isLoading: true, // Start in loading state
+      isLoading: false, // Set to false initially
       error: false,
     })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
   );
@@ -122,9 +122,10 @@ export default function DashboardPage() {
     },
   });
   
-  const analyzeSingleMessage = useCallback(async (msgId: string) => {
-    const msgToAnalyze = messages.find(m => m.id === msgId);
-    if (!msgToAnalyze) return;
+  const analyzeSingleMessage = useCallback(async (msgToAnalyze: MessageWithAnalysis) => {
+    setMessages(prev => 
+      prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: true, error: false } : m)
+    );
 
     try {
       const result = await analyzeMessageForScam({
@@ -133,27 +134,26 @@ export default function DashboardPage() {
         sender: msgToAnalyze.sender,
       });
       setMessages(prev => 
-        prev.map(m => m.id === msgId ? { ...m, isLoading: false, analysis: result, error: false } : m)
+        prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, analysis: result, error: false } : m)
       );
     } catch (error) {
-      console.error(`Error analyzing message ${msgId}:`, error);
+      console.error(`Error analyzing message ${msgToAnalyze.id}:`, error);
       setMessages(prev => 
-        prev.map(m => m.id === msgId ? { ...m, isLoading: false, error: true } : m)
+        prev.map(m => m.id === msgToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
       );
     }
-  }, [messages]);
+  }, []);
 
   useEffect(() => {
     // Analyze all messages that don't have an analysis yet
     messages.forEach(msg => {
-      if (msg.isLoading) { // Check isLoading flag
-        analyzeSingleMessage(msg.id);
+      if (!msg.analysis && !msg.isLoading && !msg.error) {
+        analyzeSingleMessage(msg);
       }
     });
-    // Disabling exhaustive-deps because we only want this to run once on mount
-    // to kick off the initial analysis for all messages.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // We want this to run as messages are updated, but only to fire off the analysis.
+    // The analysis function itself is stable due to useCallback.
+  }, [messages, analyzeSingleMessage]);
 
 
   const chartData = useMemo(() => {
@@ -496,3 +496,5 @@ export default function DashboardPage() {
     </main>
   );
 }
+
+    

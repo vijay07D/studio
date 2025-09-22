@@ -78,7 +78,7 @@ export default function VideoDeepfakeDetectorPage() {
   };
 
   const analyzeMediaItem = useCallback(async (item: MediaItem) => {
-    if (!item) return;
+    if (!item || item.isLoading) return;
     
     setMediaItems(prev => prev.map(m => m.id === item.id ? { ...m, isLoading: true, error: false } : m));
     
@@ -109,9 +109,9 @@ export default function VideoDeepfakeDetectorPage() {
             analyzeMediaItem(item);
         }
     });
-    // This effect should only run once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // This effect runs on changes to mediaItems, allowing re-analysis if needed,
+    // but the internal guardrails in analyzeMediaItem prevent infinite loops.
+  }, [mediaItems, analyzeMediaItem]);
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
@@ -295,3 +295,5 @@ export default function VideoDeepfakeDetectorPage() {
     </main>
   );
 }
+
+    
