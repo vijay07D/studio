@@ -18,6 +18,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarTrigger,
 } from '@/components/ui/sidebar';
 
 const menuItems = [
@@ -33,13 +34,14 @@ export function SiteSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader>
-        <div className="flex w-full items-center gap-2 p-2">
-          <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
-          <span className="truncate text-lg font-semibold text-foreground">
-            GuardianEye
-          </span>
-        </div>
+      <SidebarHeader className="flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2">
+            <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
+            <span className="truncate text-lg font-semibold text-foreground group-data-[collapsible=icon]:hidden">
+              GuardianEye
+            </span>
+        </Link>
+        <SidebarTrigger className="hidden group-data-[collapsible=icon]:flex" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>

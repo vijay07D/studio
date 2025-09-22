@@ -8,7 +8,6 @@ import {
   Mic,
   Phone,
   ShieldCheck,
-  Twitter,
   Video,
   XCircle,
 } from 'lucide-react';
@@ -44,6 +43,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { MOCK_MEDIA } from '@/lib/mock-video-deepfakes';
+import { Users } from 'lucide-react';
 
 type MediaItem = (typeof MOCK_MEDIA)[0] & {
   analysis?: AnalyzeVideoForDeepfakeOutput;
@@ -54,7 +54,7 @@ type MediaItem = (typeof MOCK_MEDIA)[0] & {
 const SourceIcon = ({ source }: { source: string }) => {
   switch (source) {
     case 'social-media':
-      return <Twitter className="h-5 w-5 text-muted-foreground" />;
+      return <Users className="h-5 w-5 text-muted-foreground" />;
     case 'video-call':
       return <Phone className="h-5 w-5 text-muted-foreground" />;
     case 'voicemail':
@@ -83,33 +83,27 @@ export default function VideoDeepfakeDetectorPage() {
 
     setMediaItems(initialItems);
 
-    const analyzeAllItems = async () => {
-        await Promise.all(
-            initialItems.map(async (item) => {
-                try {
-                    const mediaDataUri = await mockGetDataUri(item.mediaUrl);
-                    const result = await analyzeVideoForDeepfake({
-                    mediaDataUri,
-                    mediaType: item.mediaType as 'video' | 'audio',
-                    });
-                    setMediaItems((prev) =>
-                    prev.map((m) =>
-                        m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
-                    )
-                    );
-                } catch (error) {
-                    console.error(`Error analyzing media ${item.id}:`, error);
-                    setMediaItems((prev) =>
-                    prev.map((m) =>
-                        m.id === item.id ? { ...m, isLoading: false, error: true } : m
-                    )
-                    );
-                }
-            })
-        );
-    };
-
-    analyzeAllItems();
+    initialItems.forEach(async (item) => {
+        try {
+            const mediaDataUri = await mockGetDataUri(item.mediaUrl);
+            const result = await analyzeVideoForDeepfake({
+            mediaDataUri,
+            mediaType: item.mediaType as 'video' | 'audio',
+            });
+            setMediaItems((prev) =>
+            prev.map((m) =>
+                m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
+            )
+            );
+        } catch (error) {
+            console.error(`Error analyzing media ${item.id}:`, error);
+            setMediaItems((prev) =>
+            prev.map((m) =>
+                m.id === item.id ? { ...m, isLoading: false, error: true } : m
+            )
+            );
+        }
+    });
   }, []);
 
   return (

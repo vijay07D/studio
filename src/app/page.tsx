@@ -9,7 +9,6 @@ import {
   MessageSquare,
   ShieldCheck,
   Smartphone,
-  Twitter,
   Users,
   XCircle,
   Search,
@@ -70,16 +69,16 @@ import { useToast } from '@/hooks/use-toast';
 
 
 const chartData = [
-  { source: 'Email', threats: 12, icon: Mail, fill: 'hsl(var(--chart-1))' },
-  { source: 'SMS', threats: 8, icon: MessageSquare, fill: 'hsl(var(--chart-2))' },
-  { source: 'Social', threats: 5, icon: Users, fill: 'hsl(var(--chart-3))' },
-  { source: 'Other', threats: 2, icon: Smartphone, fill: 'hsl(var(--chart-4))' },
+  { source: 'Email', threats: 12, icon: Mail },
+  { source: 'SMS', threats: 8, icon: MessageSquare },
+  { source: 'Social', threats: 5, icon: Users },
+  { source: 'Other', threats: 2, icon: Smartphone },
 ];
 
 const chartConfig = {
   threats: {
     label: 'Threats',
-    color: 'hsl(var(--destructive))',
+    color: 'hsl(var(--primary))',
   },
 };
 
@@ -103,7 +102,7 @@ const SourceIcon = ({ source }: { source: string }) => {
     case 'sms':
       return <MessageSquare className="h-5 w-5 text-muted-foreground" />;
     case 'social-media':
-      return <Twitter className="h-5 w-5 text-muted-foreground" />;
+      return <Users className="h-5 w-5 text-muted-foreground" />;
     case 'whatsapp':
         return <MessageSquare className="h-5 w-5 text-muted-foreground" />;
     default:
@@ -131,29 +130,23 @@ export default function DashboardPage() {
     })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setMessages(initialMessages);
 
-    const analyzeAllMessages = async () => {
-      await Promise.all(
-        initialMessages.map(async (msg) => {
-          try {
-            const result = await analyzeMessageForScam({
-              messageContent: msg.content,
-              sourceApp: msg.source,
-              sender: msg.sender,
-            });
-            setMessages(prev => 
-              prev.map(m => m.id === msg.id ? { ...m, isLoading: false, analysis: result } : m)
-            );
-          } catch (error) {
-            console.error(`Error analyzing message ${msg.id}:`, error);
-            setMessages(prev => 
-              prev.map(m => m.id === msg.id ? { ...m, isLoading: false, error: true } : m)
-            );
-          }
-        })
-      );
-    };
-
-    analyzeAllMessages();
+    initialMessages.forEach(async (msg) => {
+      try {
+        const result = await analyzeMessageForScam({
+          messageContent: msg.content,
+          sourceApp: msg.source,
+          sender: msg.sender,
+        });
+        setMessages(prev => 
+          prev.map(m => m.id === msg.id ? { ...m, isLoading: false, analysis: result } : m)
+        );
+      } catch (error) {
+        console.error(`Error analyzing message ${msg.id}:`, error);
+        setMessages(prev => 
+          prev.map(m => m.id === msg.id ? { ...m, isLoading: false, error: true } : m)
+        );
+      }
+    });
   }, []);
 
   async function onManualSubmit(values: z.infer<typeof manualAnalysisSchema>) {
@@ -384,7 +377,8 @@ export default function DashboardPage() {
                 <BarChart
                   data={chartData}
                   layout="vertical"
-                  margin={{ top: 0, right: 20, bottom: 0, left: 0 }}
+                  margin={{ top: 0, right: 30, bottom: 0, left: 0 }}
+                  barSize={32}
                 >
                   <CartesianGrid horizontal={false} />
                   <YAxis
@@ -400,11 +394,7 @@ export default function DashboardPage() {
                     cursor={{ fill: 'hsl(var(--accent))' }}
                     content={<ChartTooltipContent indicator="dot" />}
                   />
-                  <Bar
-                    dataKey="threats"
-                    radius={[0, 4, 4, 0]}
-                    barSize={32}
-                  />
+                  <Bar dataKey="threats" radius={[0, 4, 4, 0]} fill="var(--color-threats)" />
                 </BarChart>
               </ResponsiveContainer>
             </ChartContainer>
