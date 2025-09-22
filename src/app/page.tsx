@@ -11,6 +11,7 @@ import {
   Smartphone,
   Twitter,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
@@ -49,9 +50,9 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useToast } from '@/hooks/use-toast';
 import { MOCK_MESSAGES } from '@/lib/mock-scams';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
 
 const chartData = [
   { source: 'Email', threats: 12, icon: Mail },
@@ -70,6 +71,7 @@ const chartConfig = {
 type MessageWithAnalysis = (typeof MOCK_MESSAGES)[0] & {
   analysis?: AnalyzeMessageOutput;
   isLoading: boolean;
+  error?: boolean;
 };
 
 const SourceIcon = ({ source }: { source: string }) => {
@@ -89,7 +91,9 @@ const SourceIcon = ({ source }: { source: string }) => {
 
 export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>([]);
-  const { toast } = useToast();
+  
+  // Note: we're not using the toast here anymore to avoid disruptive errors.
+  // const { toast } = useToast();
 
   useEffect(() => {
     const initialMessages = MOCK_MESSAGES.map((msg) => ({
@@ -113,20 +117,16 @@ export default function DashboardPage() {
               );
             } catch (error) {
               console.error(`Error analyzing message ${msg.id}:`, error);
-              toast({
-                variant: 'destructive',
-                title: 'Analysis Failed',
-                description: `Could not analyze message: "${msg.title}".`,
-              });
+              // Instead of a toast, we now mark the message with an error state.
               setMessages((prev) =>
-                prev.map((m) => (m.id === msg.id ? { ...m, isLoading: false } : m))
+                prev.map((m) => (m.id === msg.id ? { ...m, isLoading: false, error: true } : m))
               );
             }
         });
         await Promise.all(analysisPromises);
     };
     analyzeAll();
-  }, [toast]);
+  }, []);
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
@@ -192,6 +192,11 @@ export default function DashboardPage() {
                           <div className='flex items-center justify-end text-sm text-muted-foreground'>
                             Analyzing...
                           </div>
+                        ) : message.error ? (
+                          <div className="flex items-center justify-end gap-2 text-destructive">
+                             <XCircle className="h-4 w-4" />
+                             <span>Analysis Failed</span>
+                           </div>
                         ) : analysis?.isScam ? (
                           <div className="flex items-center justify-end gap-2 text-destructive">
                             <AlertCircle className="h-4 w-4" />

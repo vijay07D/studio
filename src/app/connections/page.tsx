@@ -37,6 +37,9 @@ export default function ConnectionsPage() {
       sms: true,
       whatsapp: true,
       telegram: false,
+      instagram: false,
+      facebook: true,
+      twitter: false,
     }
   );
 
