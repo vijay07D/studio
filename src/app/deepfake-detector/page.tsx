@@ -1,17 +1,18 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
   CheckCircle2,
-  Image as ImageIcon,
+  FileImage,
+  Info,
   Loader2,
-  Upload,
+  ShieldCheck,
+  Smartphone,
+  XCircle,
 } from 'lucide-react';
 import Image from 'next/image';
-import { useState, useRef, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
+import { useState, useEffect } from 'react';
+import { formatDistanceToNow } from 'date-fns';
 
 import type { AnalyzeImageForDeepfakeOutput } from '@/ai/flows/analyze-image-for-deepfake';
 import { analyzeImageForDeepfake } from '@/ai/flows/analyze-image-for-deepfake';
@@ -22,349 +23,252 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Progress } from '@/components/ui/progress';
-import { useToast } from '@/hooks/use-toast';
-import { MOCK_IMAGES } from '@/lib/mock-deepfakes';
-import { readFileAsDataURL } from '@/lib/utils';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogDescription,
+  DialogTrigger,
 } from '@/components/ui/dialog';
+import { MOCK_IMAGES } from '@/lib/mock-deepfakes';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ACCEPTED_IMAGE_TYPES = [
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-];
-
-const formSchema = z.object({
-  image: z
-    .custom<FileList>()
-    .refine((files) => !!files && files.length > 0, 'An image is required.')
-    .refine(
-      (files) => !!files && files?.[0]?.size <= MAX_FILE_SIZE,
-      `Max file size is 5MB.`
-    )
-    .refine(
-      (files) => !!files && ACCEPTED_IMAGE_TYPES.includes(files?.[0]?.type),
-      '.jpg, .jpeg, .png and .webp files are accepted.'
-    ),
-});
-
-type ImageWithAnalysis = (typeof MOCK_IMAGES)[0] & {
+type MediaItem = (typeof MOCK_IMAGES)[0] & {
   analysis?: AnalyzeImageForDeepfakeOutput;
   isLoading: boolean;
+  error?: boolean;
+};
+
+const SourceIcon = ({ source }: { source: string }) => {
+  switch (source) {
+    case 'social-media':
+      return <FileImage className="h-5 w-5 text-muted-foreground" />;
+    case 'message':
+      return <Smartphone className="h-5 w-5 text-muted-foreground" />;
+    default:
+      return <FileImage className="h-5 w-5 text-muted-foreground" />;
+  }
 };
 
 export default function DeepfakeDetectorPage() {
-  const [analysisResult, setAnalysisResult] =
-    useState<AnalyzeImageForDeepfakeOutput | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [mockImages, setMockImages] = useState<ImageWithAnalysis[]>([]);
-  const [activeDialog, setActiveDialog] = useState<string | null>(null);
-  const { toast } = useToast();
-
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      image: undefined,
-    },
-  });
-
-  const { register, handleSubmit, watch, setValue } = form;
-  const watchedFiles = watch('image');
+  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
 
   useEffect(() => {
-    const initialImages = MOCK_IMAGES.map((img) => ({
-      ...img,
-      isLoading: false,
-      analysis: undefined,
-    }));
-    setMockImages(initialImages);
-  }, []);
-
-  const handleAnalyzeMockImage = async (mockImage: ImageWithAnalysis) => {
-    if (mockImage.analysis) {
-      setAnalysisResult(mockImage.analysis);
-      setActiveDialog(mockImage.id);
-      return;
-    }
-
-    setAnalysisResult(null);
-    setIsLoading(true);
-    setActiveDialog(mockImage.id);
-
-    try {
-      const result = await analyzeImageForDeepfake({
-        photoDataUri: mockImage.imageUrl,
-      });
-      setAnalysisResult(result);
-      setMockImages((prev) =>
-        prev.map((img) =>
-          img.id === mockImage.id
-            ? { ...img, analysis: result, isLoading: false }
-            : img
-        )
-      );
-    } catch (error) {
-      console.error('Error analyzing mock image:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Analysis Failed',
-        description: 'Could not analyze the mock image. Please try again.',
-      });
-      setActiveDialog(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      setValue('image', files, { shouldValidate: true });
-      const file = files[0];
-      if (file && ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-        const objectUrl = URL.createObjectURL(file);
-        setPreview(objectUrl);
-        setAnalysisResult(null);
-      }
-    }
-  };
-
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsLoading(true);
-    setAnalysisResult(null);
-    try {
-      const file = values.image[0];
-      const photoDataUri = await readFileAsDataURL(file);
-      const result = await analyzeImageForDeepfake({ photoDataUri });
-      setAnalysisResult(result);
-      // Open dialog for custom upload
-      setActiveDialog('custom-upload');
-    } catch (error) {
-      console.error('Error analyzing image:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Analysis Failed',
-        description: 'Could not analyze the image. Please try again.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  const renderAnalysisResult = (
-    result: AnalyzeImageForDeepfakeOutput | null
-  ) => {
-    if (!result) return null;
-
-    const confidenceScore = result.confidenceScore * 100;
-    const isDeepfake = result.isDeepfake;
-
-    return (
-      <div className="w-full space-y-4">
-        <div>
-          <div className="mb-2 flex justify-between font-medium">
-            <span>Manipulation Confidence</span>
-            <span className={isDeepfake ? 'text-destructive' : 'text-green-600'}>
-              {`${Math.round(confidenceScore)}%`}
-            </span>
-          </div>
-          <Progress
-            value={confidenceScore}
-            className={
-              isDeepfake ? 'h-3 [&>div]:bg-destructive' : 'h-3 [&>div]:bg-green-500'
-            }
-          />
-        </div>
-        <Alert variant={isDeepfake ? 'destructive' : 'default'}>
-          {isDeepfake ? (
-            <AlertCircle className="h-4 w-4" />
-          ) : (
-            <CheckCircle2 className="h-4 w-4" />
-          )}
-          <AlertTitle>
-            {isDeepfake
-              ? 'Deepfake Characteristics Detected'
-              : 'Image Appears to be Authentic'}
-          </AlertTitle>
-          <AlertDescription>{result.explanation}</AlertDescription>
-        </Alert>
-      </div>
+    const initialItems = MOCK_IMAGES.map((item) => ({
+      ...item,
+      isLoading: true,
+      timestamp: new Date(
+        Date.now() - Math.random() * 1000 * 60 * 60 * 12
+      ).toISOString(),
+    })).sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
     );
-  };
+    setMediaItems(initialItems);
+
+    const analyzeItem = async (item: MediaItem) => {
+      try {
+        const result = await analyzeImageForDeepfake({
+          photoDataUri: item.imageUrl,
+        });
+        setMediaItems((prev) =>
+          prev.map((m) =>
+            m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
+          )
+        );
+      } catch (error) {
+        console.error(`Error analyzing image ${item.id}:`, error);
+        setMediaItems((prev) =>
+          prev.map((m) =>
+            m.id === item.id ? { ...m, isLoading: false, error: true } : m
+          )
+        );
+      }
+    };
+
+    initialItems.forEach((item) => analyzeItem(item));
+  }, []);
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
       <PageHeader
         title="Deepfake Detector"
-        description="Upload an image to analyze it for signs of deepfake manipulation, or try analyzing one of our examples."
+        description="Incoming visual media from your connected apps is automatically analyzed for manipulation."
       />
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Upload Custom Image</CardTitle>
-            <CardDescription>
-              Select an image file from your device to begin analysis.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                <FormField
-                  control={form.control}
-                  name="image"
-                  render={() => (
-                    <FormItem>
-                      <FormControl>
-                        <div
-                          className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 transition-colors hover:bg-muted/80"
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          <Input
-                            {...register('image')}
-                            type="file"
-                            accept={ACCEPTED_IMAGE_TYPES.join(',')}
-                            className="hidden"
-                            ref={fileInputRef}
-                            onChange={handleFileChange}
-                          />
-                          {preview ? (
-                            <Image
-                              src={preview}
-                              alt="Image preview"
-                              width={200}
-                              height={200}
-                              className="h-full w-full rounded-lg object-contain"
-                            />
-                          ) : (
-                            <div className="text-center">
-                              <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                              <p className="mt-2 text-sm text-muted-foreground">
-                                <span className="font-semibold text-primary">
-                                  Click to upload
-                                </span>{' '}
-                                or drag and drop
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                PNG, JPG, WEBP up to 5MB
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button
-                  type="submit"
-                  disabled={isLoading || !watchedFiles || watchedFiles.length === 0}
-                >
-                  {isLoading && activeDialog === 'custom-upload' ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <ImageIcon className="mr-2 h-4 w-4" />
-                  )}
-                  Analyze Image
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-        <Dialog
-          open={activeDialog === 'custom-upload'}
-          onOpenChange={(isOpen) => !isOpen && setActiveDialog(null)}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Custom Image Analysis</DialogTitle>
-            </DialogHeader>
-            {isLoading ? (
-              <div className="flex h-48 items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
-              renderAnalysisResult(analysisResult)
-            )}
-          </DialogContent>
-        </Dialog>
-      </div>
       <Card>
         <CardHeader>
-          <CardTitle>Analysis Examples</CardTitle>
+          <CardTitle>Real-time Media Analysis Feed</CardTitle>
           <CardDescription>
-            Click on any image below to run a deepfake analysis.
+            Images and videos are scanned for deepfake characteristics upon
+            receipt.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {mockImages.map((image) => (
-            <Dialog
-              key={image.id}
-              open={activeDialog === image.id}
-              onOpenChange={(isOpen) => !isOpen && setActiveDialog(null)}
-            >
-              <DialogTrigger asChild>
-                <Card
-                  className="group cursor-pointer overflow-hidden"
-                  onClick={() => handleAnalyzeMockImage(image)}
-                >
-                  <CardContent className="relative p-0">
-                    <Image
-                      src={image.imageUrl}
-                      alt={image.description}
-                      width={400}
-                      height={400}
-                      className="aspect-square w-full object-cover transition-transform group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  </CardContent>
-                  <CardFooter className="absolute bottom-0 z-10 p-4">
-                    <p className="text-sm font-medium text-white">
-                      {image.description}
-                    </p>
-                  </CardFooter>
-                </Card>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Analysis for: "{image.description}"</DialogTitle>
-                </DialogHeader>
-                {isLoading ? (
-                  <div className="flex h-48 items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin" />
-                  </div>
-                ) : (
-                  renderAnalysisResult(analysisResult)
-                )}
-              </DialogContent>
-            </Dialog>
-          ))}
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[50px]"></TableHead>
+                <TableHead className="w-[180px]">Source</TableHead>
+                <TableHead>Preview</TableHead>
+                <TableHead className="w-[200px] text-center">
+                  Manipulation Confidence
+                </TableHead>
+                <TableHead className="w-[150px] text-right">Status</TableHead>
+                <TableHead className="w-[120px] text-right">Received</TableHead>
+                <TableHead className="w-[120px] text-right">Details</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {mediaItems.map((item) => {
+                const analysis = item.analysis;
+                return (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <SourceIcon source={item.source} />
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      {item.sender}
+                    </TableCell>
+                    <TableCell>
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.description}
+                        width={64}
+                        height={64}
+                        className="aspect-square rounded-md object-cover"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {item.isLoading ? (
+                        <div className="flex items-center justify-center">
+                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : analysis ? (
+                        <span
+                          className={`font-medium ${
+                            analysis.isDeepfake
+                              ? 'text-destructive'
+                              : 'text-green-600'
+                          }`}
+                        >
+                          {`${Math.round(analysis.confidenceScore * 100)}%`}
+                        </span>
+                      ) : (
+                        '-'
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {item.isLoading ? (
+                        <div className="flex items-center justify-end text-sm text-muted-foreground">
+                          Analyzing...
+                        </div>
+                      ) : item.error ? (
+                        <div className="flex items-center justify-end gap-2 text-destructive">
+                          <XCircle className="h-4 w-4" />
+                          <span>Analysis Failed</span>
+                        </div>
+                      ) : analysis?.isDeepfake ? (
+                        <div className="flex items-center justify-end gap-2 text-destructive">
+                          <AlertCircle className="h-4 w-4" />
+                          <span>Risk Detected</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-end gap-2 text-green-600">
+                          <ShieldCheck className="h-4 w-4" />
+                          <span>Authentic</span>
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right text-sm text-muted-foreground">
+                      {formatDistanceToNow(new Date(item.timestamp), {
+                        addSuffix: true,
+                      })}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {!item.isLoading && analysis && (
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              <Info className="mr-2 h-4 w-4" /> View
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="max-w-2xl">
+                            <DialogHeader>
+                              <DialogTitle>
+                                Analysis for: "{item.description}"
+                              </DialogTitle>
+                              <DialogDescription>
+                                From: {item.sender}
+                              </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                              <div className="space-y-4">
+                                <Alert
+                                  variant={
+                                    analysis.isDeepfake
+                                      ? 'destructive'
+                                      : 'default'
+                                  }
+                                >
+                                  {analysis.isDeepfake ? (
+                                    <AlertCircle className="h-4 w-4" />
+                                  ) : (
+                                    <CheckCircle2 className="h-4 w-4" />
+                                  )}
+                                  <AlertTitle>
+                                    {analysis.isDeepfake
+                                      ? 'Deepfake Characteristics Detected'
+                                      : 'Image Appears to be Authentic'}
+                                  </AlertTitle>
+                                  <AlertDescription>
+                                    {analysis.explanation}
+                                  </AlertDescription>
+                                </Alert>
+                                <div>
+                                  <h3 className="mb-2 text-sm font-semibold">
+                                    Manipulation Confidence
+                                  </h3>
+                                  <div className="text-2xl font-bold">
+                                    {`${Math.round(
+                                      analysis.confidenceScore * 100
+                                    )}%`}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <Card>
+                                <CardContent className="p-0">
+                                  <Image
+                                    src={item.imageUrl}
+                                    alt={item.description}
+                                    width={400}
+                                    height={400}
+                                    className="aspect-square w-full rounded-lg object-cover"
+                                  />
+                                </CardContent>
+                              </Card>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </main>
   );
 }
-
-    

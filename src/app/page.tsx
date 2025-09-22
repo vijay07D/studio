@@ -66,6 +66,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { MOCK_MESSAGES } from '@/lib/mock-scams';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+
 
 const chartData = [
   { source: 'Email', threats: 12, icon: Mail, fill: 'hsl(var(--chart-1))' },
@@ -113,6 +115,7 @@ export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>([]);
   const [manualAnalysisResult, setManualAnalysisResult] = useState<AnalyzeMessageOutput | null>(null);
   const [isManualLoading, setIsManualLoading] = useState(false);
+  const { toast } = useToast();
 
   const form = useForm<z.infer<typeof manualAnalysisSchema>>({
     resolver: zodResolver(manualAnalysisSchema),
@@ -128,34 +131,25 @@ export default function DashboardPage() {
     })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setMessages(initialMessages);
 
-    const analyzeAll = async () => {
-      const analysisPromises = initialMessages.map(async (msg) => {
-        try {
-          const result = await analyzeMessageForScam({
-            messageContent: msg.content,
-            sourceApp: msg.source,
-            sender: msg.sender,
-          });
-          return { id: msg.id, analysis: result, error: false };
-        } catch (error) {
-          console.error(`Error analyzing message ${msg.id}:`, error);
-          return { id: msg.id, error: true };
-        }
-      });
-      const results = await Promise.all(analysisPromises);
-      
-      setMessages(prev => 
-        prev.map(msg => {
-          const result = results.find(r => r.id === msg.id);
-          if (result) {
-            return { ...msg, isLoading: false, analysis: result.analysis, error: result.error };
-          }
-          return { ...msg, isLoading: false, error: true };
-        })
-      );
+    const analyzeMessage = async (msg: MessageWithAnalysis) => {
+      try {
+        const result = await analyzeMessageForScam({
+          messageContent: msg.content,
+          sourceApp: msg.source,
+          sender: msg.sender,
+        });
+        setMessages(prev => 
+          prev.map(m => m.id === msg.id ? { ...m, isLoading: false, analysis: result } : m)
+        );
+      } catch (error) {
+        console.error(`Error analyzing message ${msg.id}:`, error);
+        setMessages(prev => 
+          prev.map(m => m.id === msg.id ? { ...m, isLoading: false, error: true } : m)
+        );
+      }
     };
 
-    analyzeAll();
+    initialMessages.forEach(msg => analyzeMessage(msg));
   }, []);
 
   async function onManualSubmit(values: z.infer<typeof manualAnalysisSchema>) {
@@ -169,11 +163,10 @@ export default function DashboardPage() {
       setManualAnalysisResult(result);
     } catch (error) {
       console.error('Error in manual analysis:', error);
-      setManualAnalysisResult({
-        isScam: true,
-        scamProbability: 1,
-        explanation: 'An error occurred during analysis. Please try again.',
-        scamCategory: 'Error'
+       toast({
+        variant: 'destructive',
+        title: 'Analysis Failed',
+        description: 'An unexpected error occurred during analysis. Please try again.',
       });
     } finally {
       setIsManualLoading(false);
@@ -436,5 +429,3 @@ export default function DashboardPage() {
     </main>
   );
 }
-
-    

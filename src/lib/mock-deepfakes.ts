@@ -2,39 +2,49 @@ export const MOCK_IMAGES = [
   {
     id: 'deepfake-1',
     description: 'Political figure giving a speech',
+    sender: 'Social Media Feed',
+    source: 'social-media',
     imageUrl: 'https://picsum.photos/seed/df1/400/400',
     isDeepfake: true,
   },
   {
     id: 'real-1',
     description: 'Family photo at the beach',
+    sender: 'Aunt Carol',
+    source: 'message',
     imageUrl: 'https://picsum.photos/seed/real1/400/400',
     isDeepfake: false,
   },
   {
     id: 'deepfake-2',
     description: 'Celebrity in an unusual location',
+    sender: 'Gossip Site',
+    source: 'social-media',
     imageUrl: 'https://picsum.photos/seed/df2/400/400',
     isDeepfake: true,
   },
   {
     id: 'real-2',
     description: 'Landscape shot of a mountain',
+    sender: 'TravelGram',
+    source: 'social-media',
     imageUrl: 'https://picsum.photos/seed/real2/400/400',
     isDeepfake: false,
   },
   {
     id: 'deepfake-3',
     description: 'Historical figure in modern setting',
+    sender: 'HistoryBuff_76',
+    source: 'social-media',
     imageUrl: 'https://picsum.photos/seed/df3/400/400',
     isDeepfake: true,
   },
   {
     id: 'real-3',
     description: 'Close-up of a pet',
+    sender: 'DogLovers Group',
+    source: 'message',
     imageUrl: 'https://picsum.photos/seed/real3/400/400',
     isDeepfake: false,
   },
 ];
-
-    
