@@ -31,9 +31,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <SidebarProvider>
-          <AppLayout>
-            {children}
-          </AppLayout>
+            <AppLayout>{children}</AppLayout>
         </SidebarProvider>
         <Toaster />
       </body>
