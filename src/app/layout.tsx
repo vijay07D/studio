@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { SiteSidebar } from '@/components/site-sidebar';
 import { Toaster } from '@/components/ui/toaster';
 import { GuardianEyeIcon } from '@/components/guardian-eye-icon';
+import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'GuardianEye',
@@ -33,11 +34,12 @@ export default function RootLayout({
         <SidebarProvider>
           <SiteSidebar />
           <SidebarInset>
-             <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
-                <div className="flex items-center gap-2 font-semibold">
+             <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
+                <SidebarTrigger />
+                <Link href="/" className="flex items-center gap-2 font-semibold">
                     <GuardianEyeIcon className="h-6 w-6 text-primary" />
-                    <span>GuardianEye</span>
-                </div>
+                    <span className='sr-only'>GuardianEye</span>
+                </Link>
             </header>
             {children}
           </SidebarInset>
