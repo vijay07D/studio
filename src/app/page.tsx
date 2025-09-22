@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { formatDistanceToNow } from 'date-fns';
 
 import type { AnalyzeMessageOutput } from '@/ai/flows/analyze-message-for-scam';
@@ -68,10 +68,10 @@ import { MOCK_MESSAGES } from '@/lib/mock-scams';
 import Link from 'next/link';
 
 const chartData = [
-  { source: 'Email', threats: 12, icon: Mail },
-  { source: 'SMS', threats: 8, icon: MessageSquare },
-  { source: 'Social', threats: 5, icon: Users },
-  { source: 'Other', threats: 2, icon: Smartphone },
+  { source: 'Email', threats: 12, icon: Mail, fill: 'hsl(var(--chart-1))' },
+  { source: 'SMS', threats: 8, icon: MessageSquare, fill: 'hsl(var(--chart-2))' },
+  { source: 'Social', threats: 5, icon: Users, fill: 'hsl(var(--chart-3))' },
+  { source: 'Other', threats: 2, icon: Smartphone, fill: 'hsl(var(--chart-4))' },
 ];
 
 const chartConfig = {
@@ -386,25 +386,27 @@ export default function DashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={chartData}
-                  margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+                  layout="vertical"
+                  margin={{ top: 0, right: 20, bottom: 0, left: 0 }}
                 >
-                  <CartesianGrid vertical={false} />
-                  <XAxis
+                  <CartesianGrid horizontal={false} />
+                  <YAxis
                     dataKey="source"
+                    type="category"
                     tickLine={false}
                     axisLine={false}
-                    tickMargin={8}
-                    tickFormatter={(value) => value}
+                    tickMargin={10}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                   />
-                  <YAxis />
-                  <ChartTooltip
-                    cursor={false}
+                  <XAxis dataKey="threats" type="number" hide />
+                  <Tooltip
+                    cursor={{ fill: 'hsl(var(--accent))' }}
                     content={<ChartTooltipContent indicator="dot" />}
                   />
                   <Bar
                     dataKey="threats"
-                    fill="var(--color-threats)"
-                    radius={4}
+                    radius={[0, 4, 4, 0]}
+                    barSize={32}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -434,3 +436,5 @@ export default function DashboardPage() {
     </main>
   );
 }
+
+    
