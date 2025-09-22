@@ -83,29 +83,33 @@ export default function VideoDeepfakeDetectorPage() {
 
     setMediaItems(initialItems);
 
-    const analyzeItem = async (item: MediaItem) => {
-      try {
-        const mediaDataUri = await mockGetDataUri(item.mediaUrl);
-        const result = await analyzeVideoForDeepfake({
-          mediaDataUri,
-          mediaType: item.mediaType as 'video' | 'audio',
-        });
-        setMediaItems((prev) =>
-          prev.map((m) =>
-            m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
-          )
+    const analyzeAllItems = async () => {
+        await Promise.all(
+            initialItems.map(async (item) => {
+                try {
+                    const mediaDataUri = await mockGetDataUri(item.mediaUrl);
+                    const result = await analyzeVideoForDeepfake({
+                    mediaDataUri,
+                    mediaType: item.mediaType as 'video' | 'audio',
+                    });
+                    setMediaItems((prev) =>
+                    prev.map((m) =>
+                        m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
+                    )
+                    );
+                } catch (error) {
+                    console.error(`Error analyzing media ${item.id}:`, error);
+                    setMediaItems((prev) =>
+                    prev.map((m) =>
+                        m.id === item.id ? { ...m, isLoading: false, error: true } : m
+                    )
+                    );
+                }
+            })
         );
-      } catch (error) {
-        console.error(`Error analyzing media ${item.id}:`, error);
-        setMediaItems((prev) =>
-          prev.map((m) =>
-            m.id === item.id ? { ...m, isLoading: false, error: true } : m
-          )
-        );
-      }
     };
 
-    initialItems.forEach((item) => analyzeItem(item));
+    analyzeAllItems();
   }, []);
 
   return (
@@ -137,6 +141,14 @@ export default function VideoDeepfakeDetectorPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {mediaItems.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-24 text-center">
+                      <Loader2 className="mx-auto h-8 w-8 animate-spin text-muted-foreground" />
+                      <p className='mt-2 text-sm text-muted-foreground'>Waiting for media...</p>
+                    </TableCell>
+                  </TableRow>
+                )}
               {mediaItems.map((item) => {
                 const analysis = item.analysis;
                 return (
