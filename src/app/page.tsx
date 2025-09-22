@@ -12,10 +12,15 @@ import {
   Twitter,
   Users,
   XCircle,
+  Search,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { formatDistanceToNow } from 'date-fns';
+
 import type { AnalyzeMessageOutput } from '@/ai/flows/analyze-message-for-scam';
 import { analyzeMessageForScam } from '@/ai/flows/analyze-message-for-scam';
 import { PageHeader } from '@/components/page-header';
@@ -50,9 +55,17 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Textarea } from '@/components/ui/textarea';
 import { MOCK_MESSAGES } from '@/lib/mock-scams';
 import Link from 'next/link';
-import { useToast } from '@/hooks/use-toast';
 
 const chartData = [
   { source: 'Email', threats: 12, icon: Mail },
@@ -67,6 +80,13 @@ const chartConfig = {
     color: 'hsl(var(--destructive))',
   },
 };
+
+const manualAnalysisSchema = z.object({
+  content: z
+    .string()
+    .min(10, { message: 'Please enter at least 10 characters to analyze.' })
+    .max(2000, { message: 'Message cannot be longer than 2000 characters.' }),
+});
 
 type MessageWithAnalysis = (typeof MOCK_MESSAGES)[0] & {
   analysis?: AnalyzeMessageOutput;
@@ -91,10 +111,16 @@ const SourceIcon = ({ source }: { source: string }) => {
 
 export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>([]);
-  
-  // Note: we're not using the toast here anymore to avoid disruptive errors.
-  // const { toast } = useToast();
+  const [manualAnalysisResult, setManualAnalysisResult] = useState<AnalyzeMessageOutput | null>(null);
+  const [isManualLoading, setIsManualLoading] = useState(false);
 
+  const form = useForm<z.infer<typeof manualAnalysisSchema>>({
+    resolver: zodResolver(manualAnalysisSchema),
+    defaultValues: {
+      content: '',
+    },
+  });
+  
   useEffect(() => {
     const initialMessages = MOCK_MESSAGES.map((msg) => ({
       ...msg,
@@ -103,30 +129,56 @@ export default function DashboardPage() {
     setMessages(initialMessages);
 
     const analyzeAll = async () => {
-        const analysisPromises = MOCK_MESSAGES.map(async (msg) => {
-            try {
-              const result = await analyzeMessageForScam({
-                messageContent: msg.content,
-                sourceApp: msg.source,
-                sender: msg.sender,
-              });
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === msg.id ? { ...m, analysis: result, isLoading: false } : m
-                )
-              );
-            } catch (error) {
-              console.error(`Error analyzing message ${msg.id}:`, error);
-              // Instead of a toast, we now mark the message with an error state.
-              setMessages((prev) =>
-                prev.map((m) => (m.id === msg.id ? { ...m, isLoading: false, error: true } : m))
-              );
-            }
-        });
-        await Promise.all(analysisPromises);
+      const analysisPromises = initialMessages.map(async (msg) => {
+        try {
+          const result = await analyzeMessageForScam({
+            messageContent: msg.content,
+            sourceApp: msg.source,
+            sender: msg.sender,
+          });
+          return { id: msg.id, analysis: result, error: false };
+        } catch (error) {
+          console.error(`Error analyzing message ${msg.id}:`, error);
+          return { id: msg.id, error: true };
+        }
+      });
+      const results = await Promise.all(analysisPromises);
+      
+      setMessages(prev => 
+        prev.map(msg => {
+          const result = results.find(r => r.id === msg.id);
+          if (result) {
+            return { ...msg, isLoading: false, analysis: result.analysis, error: result.error };
+          }
+          return { ...msg, isLoading: false, error: true };
+        })
+      );
     };
+
     analyzeAll();
   }, []);
+
+  async function onManualSubmit(values: z.infer<typeof manualAnalysisSchema>) {
+    setIsManualLoading(true);
+    setManualAnalysisResult(null);
+    try {
+      const result = await analyzeMessageForScam({
+        messageContent: values.content,
+        sourceApp: 'manual-input',
+      });
+      setManualAnalysisResult(result);
+    } catch (error) {
+      console.error('Error in manual analysis:', error);
+      setManualAnalysisResult({
+        isScam: true,
+        scamProbability: 1,
+        explanation: 'An error occurred during analysis. Please try again.',
+        scamCategory: 'Error'
+      });
+    } finally {
+      setIsManualLoading(false);
+    }
+  }
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
@@ -134,6 +186,68 @@ export default function DashboardPage() {
         title="Dashboard"
         description="Your central hub for real-time scam detection and analysis."
       />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Manual Threat Analysis</CardTitle>
+          <CardDescription>
+            Paste any text, link, or message content below to check it for potential scams.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onManualSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="content"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="sr-only">Message Content</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        placeholder="e.g., 'Click here to claim your free prize...'"
+                        className="min-h-[100px] text-base"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" disabled={isManualLoading}>
+                {isManualLoading ? (
+                  <Loader2 className="mr-2 animate-spin" />
+                ) : (
+                  <Search className="mr-2" />
+                )}
+                Analyze Text
+              </Button>
+            </form>
+          </Form>
+          {isManualLoading && (
+            <div className="flex items-center justify-center pt-4">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="ml-4 text-muted-foreground">Analyzing content...</p>
+            </div>
+          )}
+          {manualAnalysisResult && (
+             <div className="pt-4">
+                <Alert variant={manualAnalysisResult.isScam ? 'destructive' : 'default'}>
+                  {manualAnalysisResult.isScam ? <AlertCircle /> : <ShieldCheck />}
+                  <AlertTitle>
+                    {manualAnalysisResult.isScam
+                      ? `Potential Scam Detected: ${manualAnalysisResult.scamCategory || 'Uncategorized'}`
+                      : 'This Content Appears to be Safe'}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {manualAnalysisResult.explanation}
+                  </AlertDescription>
+                </Alert>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-6">
         <Card className="col-span-full">
           <CardHeader>
