@@ -12,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useSidebar } from "@/hooks/use-sidebar-provider"
@@ -38,7 +37,11 @@ const Sidebar = React.forwardRef<
     const { isMobile, state: sidebarState } = useSidebar()
     
     if (isMobile) {
-        return null
+        return (
+            <div className="flex flex-col">
+                {children}
+            </div>
+        )
     }
 
     return (
@@ -48,23 +51,21 @@ const Sidebar = React.forwardRef<
         data-state={sidebarState}
         {...props}
       >
-        <TooltipProvider>
-            <div
-            style={
-                {
-                "--sidebar-width": SIDEBAR_WIDTH,
-                "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-                } as React.CSSProperties
-            }
-            className={cn(
-                "fixed inset-y-0 z-40 hidden h-svh flex-col border-r bg-sidebar transition-[width] ease-linear md:flex",
-                sidebarState === 'expanded' && 'w-[var(--sidebar-width)]',
-                sidebarState === 'collapsed' && 'w-[var(--sidebar-width-icon)]',
-            )}
-            >
-            {children}
-            </div>
-        </TooltipProvider>
+        <div
+        style={
+            {
+            "--sidebar-width": SIDEBAR_WIDTH,
+            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+            } as React.CSSProperties
+        }
+        className={cn(
+            "fixed inset-y-0 z-40 hidden h-svh flex-col border-r bg-sidebar transition-[width] ease-linear md:flex",
+            sidebarState === 'expanded' && 'w-[var(--sidebar-width)]',
+            sidebarState === 'collapsed' && 'w-[var(--sidebar-width-icon)]',
+        )}
+        >
+        {children}
+        </div>
       </div>
     )
   }

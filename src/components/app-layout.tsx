@@ -1,10 +1,7 @@
 'use client';
 
 import { GuardianEyeIcon } from '@/components/guardian-eye-icon';
-import {
-  MobileSidebarContent,
-  SiteSidebar,
-} from '@/components/site-sidebar';
+import { SiteSidebar } from '@/components/site-sidebar';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -13,9 +10,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { useSidebar } from '@/hooks/use-sidebar-provider';
+import { SidebarProvider, useSidebar } from '@/hooks/use-sidebar-provider';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
-export function AppLayout({ children }: { children: React.ReactNode }) {
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const { openMobile, setOpenMobile } = useSidebar();
   return (
     <div className="relative flex min-h-screen flex-col bg-background">
@@ -30,7 +28,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="p-0">
-              <MobileSidebarContent />
+              <SheetHeader className="border-b p-4">
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+              </SheetHeader>
+              <SiteSidebar />
             </SheetContent>
           </Sheet>
           <div className="hidden items-center gap-2 md:flex">
@@ -43,5 +44,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <main className="flex-1">{children}</main>
       </div>
     </div>
+  );
+}
+
+export function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <SidebarProvider>
+      <TooltipProvider>
+        <AppLayoutContent>{children}</AppLayoutContent>
+      </TooltipProvider>
+    </SidebarProvider>
   );
 }
