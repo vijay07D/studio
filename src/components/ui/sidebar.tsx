@@ -196,17 +196,6 @@ const Sidebar = React.forwardRef<
     if (isMobile) {
       return (
         <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-            <SheetTrigger asChild>
-              <Button
-                  data-sidebar="trigger"
-                  variant="ghost"
-                  size="icon"
-                  className="fixed top-3 left-2 z-20 h-7 w-7 md:hidden"
-              >
-                  <PanelLeft />
-                  <span className="sr-only">Toggle Sidebar</span>
-              </Button>
-            </SheetTrigger>
             <SheetContent
                 data-sidebar="sidebar"
                 data-mobile="true"
@@ -278,7 +267,25 @@ const SidebarTrigger = React.forwardRef<
   const { toggleSidebar, isMobile } = useSidebar()
   
   if (isMobile) {
-    return null;
+    return (
+        <SheetTrigger asChild>
+          <Button
+              ref={ref}
+              data-sidebar="trigger"
+              variant="ghost"
+              size="icon"
+              className={cn("h-7 w-7", className)}
+              onClick={(event) => {
+                  onClick?.(event);
+                  toggleSidebar();
+              }}
+              {...props}
+          >
+              <PanelLeft />
+              <span className="sr-only">Toggle Sidebar</span>
+          </Button>
+        </SheetTrigger>
+    );
   }
 
   return (
