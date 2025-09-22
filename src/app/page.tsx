@@ -80,6 +80,8 @@ const SourceIcon = ({ source }: { source: string }) => {
       return <MessageSquare className="h-5 w-5 text-muted-foreground" />;
     case 'social-media':
       return <Twitter className="h-5 w-5 text-muted-foreground" />;
+    case 'whatsapp':
+        return <MessageSquare className="h-5 w-5 text-muted-foreground" />;
     default:
       return <Smartphone className="h-5 w-5 text-muted-foreground" />;
   }
@@ -97,30 +99,31 @@ export default function DashboardPage() {
     setMessages(initialMessages);
 
     const analyzeAll = async () => {
-      for (const msg of MOCK_MESSAGES) {
-        try {
-          const result = await analyzeMessageForScam({
-            messageContent: msg.content,
-            sourceApp: msg.source,
-            sender: msg.sender,
-          });
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === msg.id ? { ...m, analysis: result, isLoading: false } : m
-            )
-          );
-        } catch (error) {
-          console.error(`Error analyzing message ${msg.id}:`, error);
-          toast({
-            variant: 'destructive',
-            title: 'Analysis Failed',
-            description: `Could not analyze message: "${msg.title}".`,
-          });
-          setMessages((prev) =>
-            prev.map((m) => (m.id === msg.id ? { ...m, isLoading: false } : m))
-          );
-        }
-      }
+        const analysisPromises = MOCK_MESSAGES.map(async (msg) => {
+            try {
+              const result = await analyzeMessageForScam({
+                messageContent: msg.content,
+                sourceApp: msg.source,
+                sender: msg.sender,
+              });
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === msg.id ? { ...m, analysis: result, isLoading: false } : m
+                )
+              );
+            } catch (error) {
+              console.error(`Error analyzing message ${msg.id}:`, error);
+              toast({
+                variant: 'destructive',
+                title: 'Analysis Failed',
+                description: `Could not analyze message: "${msg.title}".`,
+              });
+              setMessages((prev) =>
+                prev.map((m) => (m.id === msg.id ? { ...m, isLoading: false } : m))
+              );
+            }
+        });
+        await Promise.all(analysisPromises);
     };
     analyzeAll();
   }, [toast]);
@@ -272,10 +275,7 @@ export default function DashboardPage() {
                     tickLine={false}
                     axisLine={false}
                     tickMargin={8}
-                    tickFormatter={(value, index) => {
-                      const Icon = chartData[index].icon;
-                      return value;
-                    }}
+                    tickFormatter={(value) => value}
                   />
                   <YAxis />
                   <ChartTooltip

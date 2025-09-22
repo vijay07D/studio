@@ -52,13 +52,13 @@ const ACCEPTED_IMAGE_TYPES = [
 const formSchema = z.object({
   image: z
     .custom<FileList>()
-    .refine((files) => files?.length > 0, 'A QR code image is required.')
+    .refine((files) => !!files && files.length > 0, 'A QR code image is required.')
     .refine(
-      (files) => files?.[0]?.size <= MAX_FILE_SIZE,
+      (files) => !!files && files[0]?.size <= MAX_FILE_SIZE,
       `Max file size is 5MB.`
     )
     .refine(
-      (files) => ACCEPTED_IMAGE_TYPES.includes(files?.[0]?.type),
+      (files) => !!files && ACCEPTED_IMAGE_TYPES.includes(files[0]?.type),
       '.jpg, .jpeg, .png and .webp files are accepted.'
     ),
 });
@@ -75,6 +75,9 @@ export default function QrScannerPage() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+        image: undefined,
+    },
   });
 
   const { register, handleSubmit, watch, setValue } = form;
@@ -170,7 +173,7 @@ export default function QrScannerPage() {
           <CardContent>
             <Tabs defaultValue="camera">
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="camera" disabled={!hasCameraPermission}>
+                <TabsTrigger value="camera" disabled={hasCameraPermission === false}>
                   <Camera className="mr-2 h-4 w-4" /> Camera
                 </TabsTrigger>
                 <TabsTrigger value="upload">
@@ -178,14 +181,14 @@ export default function QrScannerPage() {
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="camera" className="mt-4">
-                <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
+                <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
                   {hasCameraPermission === undefined && (
-                     <div className="flex h-full items-center justify-center bg-muted">
+                     <div className="flex h-full items-center justify-center">
                         <Loader2 className="h-8 w-8 animate-spin" />
                      </div>
                   )}
                   {hasCameraPermission === false && (
-                    <div className="flex h-full flex-col items-center justify-center bg-muted p-4 text-center">
+                    <div className="flex h-full flex-col items-center justify-center p-4 text-center">
                        <AlertCircle className="h-8 w-8 text-destructive" />
                        <p className="mt-2 font-medium">Camera access denied.</p>
                        <p className="text-sm text-muted-foreground">Please enable camera permissions in your browser settings to use this feature.</p>
@@ -220,7 +223,7 @@ export default function QrScannerPage() {
                         <FormItem>
                           <FormControl>
                             <div
-                              className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 hover:bg-muted/80"
+                              className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 transition-colors hover:bg-muted/80"
                               onClick={() => fileInputRef.current?.click()}
                             >
                               <Input
@@ -231,7 +234,7 @@ export default function QrScannerPage() {
                                 ref={fileInputRef}
                                 onChange={handleFileChange}
                               />
-                              {preview && !isLoading ? (
+                              {preview && watchedFiles && watchedFiles.length > 0 ? (
                                 <Image
                                   src={preview}
                                   alt="QR code preview"
@@ -259,7 +262,7 @@ export default function QrScannerPage() {
                         </FormItem>
                       )}
                     />
-                    <Button type="submit" disabled={isLoading || !watchedFiles?.length} className="w-full">
+                    <Button type="submit" disabled={isLoading || !watchedFiles || watchedFiles.length === 0} className="w-full">
                       {isLoading ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : (
@@ -281,9 +284,9 @@ export default function QrScannerPage() {
               QR code analysis results will be shown here.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex-grow">
+          <CardContent className="flex flex-grow items-center justify-center">
             {isLoading && (
-              <div className="flex h-full items-center justify-center">
+              <div className="flex h-full w-full items-center justify-center">
                 <div className="text-center">
                   <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
                   <p className="mt-4 text-muted-foreground">
@@ -293,7 +296,7 @@ export default function QrScannerPage() {
               </div>
             )}
             {!isLoading && !analysisResult && (
-              <div className="flex h-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 p-8">
+              <div className="flex h-full w-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 p-8">
                 <div className="text-center">
                   <QrCode className="mx-auto h-12 w-12 text-muted-foreground" />
                   <p className="mt-4 text-sm text-muted-foreground">
@@ -303,7 +306,7 @@ export default function QrScannerPage() {
               </div>
             )}
             {analysisResult && (
-              <div className="space-y-4">
+              <div className="w-full space-y-4">
                 <Alert variant={!isSafe ? 'destructive' : 'default'}>
                   {!isSafe ? (
                     <AlertCircle className="h-4 w-4" />

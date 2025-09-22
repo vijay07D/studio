@@ -48,13 +48,13 @@ const ACCEPTED_IMAGE_TYPES = [
 const formSchema = z.object({
   image: z
     .custom<FileList>()
-    .refine((files) => files?.length > 0, 'An image is required.')
+    .refine((files) => !!files && files.length > 0, 'An image is required.')
     .refine(
-      (files) => files?.[0]?.size <= MAX_FILE_SIZE,
+      (files) => !!files && files?.[0]?.size <= MAX_FILE_SIZE,
       `Max file size is 5MB.`
     )
     .refine(
-      (files) => ACCEPTED_IMAGE_TYPES.includes(files?.[0]?.type),
+      (files) => !!files && ACCEPTED_IMAGE_TYPES.includes(files?.[0]?.type),
       '.jpg, .jpeg, .png and .webp files are accepted.'
     ),
 });
@@ -69,6 +69,9 @@ export default function DeepfakeDetectorPage() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+        image: undefined,
+    },
   });
 
   const { register, handleSubmit, watch, setValue } = form;
@@ -136,7 +139,7 @@ export default function DeepfakeDetectorPage() {
                     <FormItem>
                       <FormControl>
                         <div
-                          className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 hover:bg-muted/80"
+                          className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 transition-colors hover:bg-muted/80"
                           onClick={() => fileInputRef.current?.click()}
                         >
                           <Input
@@ -175,7 +178,7 @@ export default function DeepfakeDetectorPage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isLoading || !watchedFiles?.length}>
+                <Button type="submit" disabled={isLoading || !watchedFiles || watchedFiles.length === 0}>
                   {isLoading ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
@@ -195,9 +198,9 @@ export default function DeepfakeDetectorPage() {
               Deepfake analysis results will be shown here.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex-grow">
+          <CardContent className="flex flex-grow items-center justify-center">
             {isLoading && (
-              <div className="flex h-full items-center justify-center">
+              <div className="flex h-full w-full items-center justify-center">
                 <div className="text-center">
                   <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
                   <p className="mt-4 text-muted-foreground">
@@ -207,7 +210,7 @@ export default function DeepfakeDetectorPage() {
               </div>
             )}
             {!isLoading && !analysisResult && (
-              <div className="flex h-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 p-8">
+              <div className="flex h-full w-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 p-8">
                 <div className="text-center">
                   <ImageIcon className="mx-auto h-12 w-12 text-muted-foreground" />
                   <p className="mt-4 text-sm text-muted-foreground">
@@ -217,19 +220,19 @@ export default function DeepfakeDetectorPage() {
               </div>
             )}
             {analysisResult && (
-              <div className="space-y-4">
+              <div className="w-full space-y-4">
                 <div>
                   <div className="mb-2 flex justify-between font-medium">
                     <span>Manipulation Confidence</span>
                     <span
                       className={
-                        isDeepfake ? 'text-red-600' : 'text-green-600'
+                        isDeepfake ? 'text-destructive' : 'text-green-600'
                       }
                     >{`${Math.round(confidenceScore)}%`}</span>
                   </div>
                   <Progress
                     value={confidenceScore}
-                    className={isDeepfake ? 'h-3 [&>div]:bg-red-500' : 'h-3 [&>div]:bg-green-500'}
+                    className={isDeepfake ? 'h-3 [&>div]:bg-destructive' : 'h-3 [&>div]:bg-green-500'}
                   />
                 </div>
                 <Alert variant={isDeepfake ? 'destructive' : 'default'}>
