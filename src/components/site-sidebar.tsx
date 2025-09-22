@@ -1,12 +1,10 @@
 'use client';
 
 import {
-  FlaskConical,
-  Image as ImageIcon,
-  LayoutDashboard,
+  ShieldCheck,
   QrCode,
-  Settings,
   Link2,
+  LayoutDashboard,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -24,10 +22,9 @@ import {
 
 const menuItems = [
   { href: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/deepfake-detector', icon: ImageIcon, label: 'Deepfake Detector' },
-  { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
-  { href: '/simulation', icon: FlaskConical, label: 'Scam Simulation' },
   { href: '/connections', icon: Link2, label: 'Connections' },
+  { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
+  { href: '/trust-score', icon: ShieldCheck, label: 'Trust Score' },
 ];
 
 export function SiteSidebar() {

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { formatDistanceToNow } from 'date-fns';
 import type { AnalyzeMessageOutput } from '@/ai/flows/analyze-message-for-scam';
 import { analyzeMessageForScam } from '@/ai/flows/analyze-message-for-scam';
 import { PageHeader } from '@/components/page-header';
@@ -92,7 +93,7 @@ export default function DashboardPage() {
     const initialMessages = MOCK_MESSAGES.map((msg) => ({
       ...msg,
       isLoading: true,
-    }));
+    })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setMessages(initialMessages);
 
     const analyzeAll = async () => {
@@ -147,13 +148,14 @@ export default function DashboardPage() {
                   <TableHead>Message</TableHead>
                   <TableHead className="w-[150px] text-center">Category</TableHead>
                   <TableHead className="w-[150px] text-right">Status</TableHead>
+                  <TableHead className="w-[120px] text-right">Received</TableHead>
                   <TableHead className="w-[120px] text-right">Details</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {messages.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
+                    <TableCell colSpan={7} className="h-24 text-center">
                       <Loader2 className="mx-auto h-8 w-8 animate-spin text-muted-foreground" />
                       <p className='mt-2 text-sm text-muted-foreground'>Waiting for messages...</p>
                     </TableCell>
@@ -198,6 +200,9 @@ export default function DashboardPage() {
                             <span>Safe</span>
                           </div>
                         )}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-muted-foreground">
+                        {formatDistanceToNow(new Date(message.timestamp), { addSuffix: true })}
                       </TableCell>
                       <TableCell className="text-right">
                         {!message.isLoading && analysis && (
