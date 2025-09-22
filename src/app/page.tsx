@@ -131,25 +131,29 @@ export default function DashboardPage() {
     })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setMessages(initialMessages);
 
-    const analyzeMessage = async (msg: MessageWithAnalysis) => {
-      try {
-        const result = await analyzeMessageForScam({
-          messageContent: msg.content,
-          sourceApp: msg.source,
-          sender: msg.sender,
-        });
-        setMessages(prev => 
-          prev.map(m => m.id === msg.id ? { ...m, isLoading: false, analysis: result } : m)
-        );
-      } catch (error) {
-        console.error(`Error analyzing message ${msg.id}:`, error);
-        setMessages(prev => 
-          prev.map(m => m.id === msg.id ? { ...m, isLoading: false, error: true } : m)
-        );
-      }
+    const analyzeAllMessages = async () => {
+      await Promise.all(
+        initialMessages.map(async (msg) => {
+          try {
+            const result = await analyzeMessageForScam({
+              messageContent: msg.content,
+              sourceApp: msg.source,
+              sender: msg.sender,
+            });
+            setMessages(prev => 
+              prev.map(m => m.id === msg.id ? { ...m, isLoading: false, analysis: result } : m)
+            );
+          } catch (error) {
+            console.error(`Error analyzing message ${msg.id}:`, error);
+            setMessages(prev => 
+              prev.map(m => m.id === msg.id ? { ...m, isLoading: false, error: true } : m)
+            );
+          }
+        })
+      );
     };
 
-    initialMessages.forEach(msg => analyzeMessage(msg));
+    analyzeAllMessages();
   }, []);
 
   async function onManualSubmit(values: z.infer<typeof manualAnalysisSchema>) {
