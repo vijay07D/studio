@@ -3,7 +3,6 @@ import './globals.css';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { SiteSidebar } from '@/components/site-sidebar';
 import { Toaster } from '@/components/ui/toaster';
-import { SidebarTrigger } from '@/components/ui/sidebar';
 import { GuardianEyeIcon } from '@/components/guardian-eye-icon';
 
 export const metadata: Metadata = {
@@ -35,7 +34,6 @@ export default function RootLayout({
           <SiteSidebar />
           <SidebarInset>
              <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
-                <SidebarTrigger />
                 <div className="flex items-center gap-2 font-semibold">
                     <GuardianEyeIcon className="h-6 w-6 text-primary" />
                     <span>GuardianEye</span>
