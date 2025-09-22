@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   FlaskConical,
+  Info,
   Loader2,
   Mail,
   MessageSquare,
@@ -38,6 +39,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { MOCK_MESSAGES } from '@/lib/mock-scams';
 import Link from 'next/link';
@@ -135,14 +145,15 @@ export default function DashboardPage() {
                   <TableHead className="w-[50px]"></TableHead>
                   <TableHead className="w-[180px]">From</TableHead>
                   <TableHead>Message</TableHead>
-                  <TableHead className="w-[200px] text-center">Trust Score</TableHead>
+                  <TableHead className="w-[150px] text-center">Category</TableHead>
                   <TableHead className="w-[150px] text-right">Status</TableHead>
+                  <TableHead className="w-[120px] text-right">Details</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {messages.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       <Loader2 className="mx-auto h-8 w-8 animate-spin text-muted-foreground" />
                       <p className='mt-2 text-sm text-muted-foreground'>Waiting for messages...</p>
                     </TableCell>
@@ -150,9 +161,6 @@ export default function DashboardPage() {
                 )}
                 {messages.map((message) => {
                   const analysis = message.analysis;
-                  const trustScore = analysis
-                    ? (1 - analysis.scamProbability) * 100
-                    : null;
                   return (
                     <TableRow key={message.id}>
                       <TableCell>
@@ -162,22 +170,14 @@ export default function DashboardPage() {
                         <div className="truncate">{message.sender}</div>
                         <div className="text-xs text-muted-foreground truncate">{message.title}</div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm text-muted-foreground max-w-[300px] truncate">
                         {message.content}
                       </TableCell>
                       <TableCell className="text-center">
                         {message.isLoading ? (
                           <div className='flex items-center justify-center'><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                        ) : trustScore !== null ? (
-                          <div
-                            className={`font-bold ${
-                              trustScore > 70
-                                ? 'text-green-600'
-                                : trustScore > 40
-                                ? 'text-yellow-600'
-                                : 'text-red-600'
-                            }`}
-                          >{`${Math.round(trustScore)}%`}</div>
+                        ) : analysis?.isScam ? (
+                          <span className="font-medium text-destructive">{analysis.scamCategory || 'Uncategorized'}</span>
                         ) : (
                           '-'
                         )}
@@ -197,6 +197,44 @@ export default function DashboardPage() {
                             <ShieldCheck className="h-4 w-4" />
                             <span>Safe</span>
                           </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {!message.isLoading && analysis && (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button variant="ghost" size="sm">
+                                <Info className="mr-2 h-4 w-4" /> View
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Analysis for "{message.title}"</DialogTitle>
+                                <DialogDescription>
+                                  From: {message.sender}
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="space-y-4">
+                                <Alert variant={analysis.isScam ? 'destructive' : 'default'}>
+                                  {analysis.isScam ? <AlertCircle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                                  <AlertTitle>
+                                    {analysis.isScam ? `Potential Scam: ${analysis.scamCategory}` : 'Message Appears to be Safe'}
+                                  </AlertTitle>
+                                  <AlertDescription>
+                                    {analysis.explanation}
+                                  </AlertDescription>
+                                </Alert>
+                                <Card>
+                                  <CardHeader>
+                                    <CardTitle className="text-base">Original Message</CardTitle>
+                                  </CardHeader>
+                                  <CardContent>
+                                    <p className="text-sm text-muted-foreground">{message.content}</p>
+                                  </CardContent>
+                                </Card>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
                         )}
                       </TableCell>
                     </TableRow>

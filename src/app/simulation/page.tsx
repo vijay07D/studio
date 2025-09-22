@@ -28,10 +28,9 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 
 function AnalysisResultDialog({
@@ -51,28 +50,8 @@ function AnalysisResultDialog({
 
   if (!result) return null;
 
-  const trustScore = (1 - result.scamProbability) * 100;
-
   return (
     <div className="space-y-4 p-4">
-      <div>
-        <div className="mb-2 flex justify-between font-medium">
-          <span>Trust Score</span>
-          <span
-            className={
-              trustScore > 70
-                ? 'text-green-600'
-                : trustScore > 40
-                ? 'text-yellow-600'
-                : 'text-red-600'
-            }
-          >{`${Math.round(trustScore)}%`}</span>
-        </div>
-        <Progress
-          value={trustScore}
-          className="h-3 [&>div]:bg-gradient-to-r [&>div]:from-red-500 [&>div]:via-yellow-500 [&>div]:to-green-500"
-        />
-      </div>
       <Alert variant={result.isScam ? 'destructive' : 'default'}>
         {result.isScam ? (
           <AlertCircle className="h-4 w-4" />
@@ -171,6 +150,9 @@ export default function ScamSimulationPage() {
                 <DialogContent>
                   <DialogHeader>
                     <DialogTitle>Analysis Report for "{message.title}"</DialogTitle>
+                    <DialogDescription>
+                      This is GuardianEye's analysis of the message.
+                    </DialogDescription>
                   </DialogHeader>
                   <AnalysisResultDialog
                     result={analysisResult}
