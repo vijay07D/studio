@@ -6,6 +6,7 @@ import {
   Link2,
   LayoutDashboard,
   FileImage,
+  Video,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -25,7 +26,8 @@ const menuItems = [
   { href: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/connections', icon: Link2, label: 'Connections' },
   { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
-  { href: '/deepfake-detector', icon: FileImage, label: 'Deepfake Detector' },
+  { href: '/deepfake-detector', icon: FileImage, label: 'Image Deepfakes' },
+  { href: '/video-deepfake-detector', icon: Video, label: 'Video/Voice Deepfakes' },
   { href: '/trust-score', icon: ShieldCheck, label: 'Trust Score' },
 ];
 
@@ -33,7 +35,7 @@ export function SiteSidebar() {
   const pathname = usePathname();
 
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
+    <Sidebar>
       <SidebarHeader>
         <div className="flex w-full items-center gap-2 p-2">
           <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
