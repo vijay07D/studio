@@ -29,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
@@ -51,7 +52,7 @@ function AnalysisResultDialog({
   if (!result) return null;
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 pt-4">
       <Alert variant={result.isScam ? 'destructive' : 'default'}>
         {result.isScam ? (
           <AlertCircle className="h-4 w-4" />
@@ -60,8 +61,8 @@ function AnalysisResultDialog({
         )}
         <AlertTitle>
           {result.isScam
-            ? `Potential Scam Detected: ${result.scamCategory || 'Uncategorized'}`
-            : 'Message Appears to be Safe'}
+            ? `AI Analysis: ${result.scamCategory || 'Potential Scam'}`
+            : 'AI Analysis: Appears to be Safe'}
         </AlertTitle>
         <AlertDescription>{result.explanation}</AlertDescription>
       </Alert>
@@ -151,7 +152,7 @@ export default function ScamSimulationPage() {
                   <DialogHeader>
                     <DialogTitle>Analysis Report for "{message.title}"</DialogTitle>
                     <DialogDescription>
-                      This is GuardianEye's analysis of the message.
+                      This is GuardianEye's analysis of the message. How did you do?
                     </DialogDescription>
                   </DialogHeader>
                   <AnalysisResultDialog

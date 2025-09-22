@@ -12,7 +12,7 @@ import {
   XCircle,
   Users,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 
 import type { AnalyzeVideoForDeepfakeOutput } from '@/ai/flows/analyze-video-for-deepfake';
@@ -68,7 +68,7 @@ export default function VideoDeepfakeDetectorPage() {
     const [mediaItems, setMediaItems] = useState<MediaItem[]>(() =>
         [...MOCK_MEDIA]
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-        .map(item => ({...item, isLoading: true, error: false }))
+        .map(item => ({...item, isLoading: false, error: false }))
     );
 
   const mockGetDataUri = async (url: string) => {
@@ -77,34 +77,39 @@ export default function VideoDeepfakeDetectorPage() {
     return `data:media/placeholder;base64,${url}`;
   };
 
+  const analyzeMediaItem = useCallback(async (item: MediaItem) => {
+    if (!item) return;
+    
+    setMediaItems(prev => prev.map(m => m.id === item.id ? { ...m, isLoading: true, error: false } : m));
+    
+    try {
+      const mediaDataUri = await mockGetDataUri(item.mediaUrl);
+      const result = await analyzeVideoForDeepfake({
+        mediaDataUri,
+        mediaType: item.mediaType as 'video' | 'audio',
+      });
+      setMediaItems((prev) =>
+        prev.map((m) =>
+          m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
+        )
+      );
+    } catch (error) {
+      console.error(`Error analyzing media ${item.id}:`, error);
+      setMediaItems((prev) =>
+        prev.map((m) =>
+          m.id === item.id ? { ...m, isLoading: false, error: true } : m
+        )
+      );
+    }
+  }, []);
+
   useEffect(() => {
-    const analyzeAllMedia = async () => {
-        const analysisPromises = mediaItems
-            .filter(item => item.isLoading)
-            .map(async (item) => {
-                try {
-                    const mediaDataUri = await mockGetDataUri(item.mediaUrl);
-                    const result = await analyzeVideoForDeepfake({
-                        mediaDataUri,
-                        mediaType: item.mediaType as 'video' | 'audio',
-                    });
-                    setMediaItems((prev) =>
-                        prev.map((m) =>
-                            m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
-                        )
-                    );
-                } catch (error) {
-                    console.error(`Error analyzing media ${item.id}:`, error);
-                    setMediaItems((prev) =>
-                        prev.map((m) =>
-                            m.id === item.id ? { ...m, isLoading: false, error: true } : m
-                        )
-                    );
-                }
-            });
-        await Promise.all(analysisPromises);
-    };
-    analyzeAllMedia();
+    mediaItems.forEach(item => {
+        if (!item.analysis && !item.isLoading && !item.error) {
+            analyzeMediaItem(item);
+        }
+    });
+    // This effect should only run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -243,41 +248,37 @@ export default function VideoDeepfakeDetectorPage() {
                                             {analysis.explanation}
                                         </AlertDescription>
                                         </Alert>
-                                        <div>
-                                        <h3 className="mb-2 text-sm font-semibold">
-                                            Manipulation Confidence
-                                        </h3>
-                                        <div className="text-2xl font-bold">
-                                            {`${Math.round(
-                                            analysis.confidenceScore * 100
-                                            )}%`}
-                                        </div>
-                                        </div>
-                                    </div>
 
-                                    <Card>
-                                        <CardContent className="p-0 bg-black rounded-lg">
+                                        <Card>
+                                        <CardHeader>
+                                            <CardTitle className="text-base">Confidence Score</CardTitle>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <p className={`text-3xl font-bold ${analysis.isDeepfake ? 'text-destructive' : 'text-green-600'}`}>
+                                            {Math.round(analysis.confidenceScore * 100)}%
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {analysis.isDeepfake ? 'Confident it is a deepfake' : 'Confident it is authentic'}
+                                            </p>
+                                        </CardContent>
+                                        </Card>
+                                    </div>
+                                    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
                                         {item.mediaType === 'video' ? (
-                                            <video
-                                                key={item.mediaUrl}
-                                                className="aspect-video w-full rounded-lg"
-                                                poster={item.posterUrl}
-                                                controls
-                                            >
+                                             <video key={item.mediaUrl} controls poster={item.posterUrl} className='w-full h-full object-cover'>
                                                 <source src={item.mediaUrl} type="video/mp4" />
                                                 Your browser does not support the video tag.
                                             </video>
                                         ) : (
-                                            <div className="flex flex-col items-center justify-center aspect-video w-full rounded-lg bg-muted p-4">
-                                            <Mic className="h-16 w-16 text-muted-foreground mb-4" />
-                                            <audio key={item.mediaUrl} controls className="w-full">
-                                                <source src={item.mediaUrl} type="audio/mpeg" />
-                                                Your browser does not support the audio element.
-                                            </audio>
+                                            <div className='flex flex-col items-center justify-center h-full bg-muted-foreground/10'>
+                                                <Mic className='h-16 w-16 text-muted-foreground'/>
+                                                <audio key={item.mediaUrl} controls className='w-[90%] mt-4'>
+                                                    <source src={item.mediaUrl} type="audio/mpeg" />
+                                                    Your browser does not support the audio element.
+                                                </audio>
                                             </div>
                                         )}
-                                        </CardContent>
-                                    </Card>
+                                    </div>
                                     </div>
                                 </DialogContent>
                                 </Dialog>
@@ -294,5 +295,3 @@ export default function VideoDeepfakeDetectorPage() {
     </main>
   );
 }
-
-    

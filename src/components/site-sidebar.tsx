@@ -6,24 +6,24 @@ import {
   Link2,
   LayoutDashboard,
   Video,
+  FlaskConical,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { GuardianEyeIcon } from '@/components/guardian-eye-icon';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarTrigger,
-  useSidebar,
-} from '@/components/ui/sidebar';
-import { SheetClose } from '@/components/ui/sheet';
 import { Button } from './ui/button';
-import { X } from 'lucide-react';
+import { useSidebar } from '@/hooks/use-sidebar-provider';
+import { 
+    Sidebar,
+    SidebarContent,
+    SidebarHeader as DefaultSidebarHeader,
+    SidebarMenu,
+    SidebarMenuItem,
+    SidebarMenuButton,
+} from './ui/sidebar';
+import { SheetClose, SheetHeader, SheetTitle } from './ui/sheet';
+
 
 const menuItems = [
   { href: '/', icon: LayoutDashboard, label: 'Dashboard' },
@@ -31,10 +31,13 @@ const menuItems = [
   { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
   { href: '/video-deepfake-detector', icon: Video, label: 'Video/Voice Deepfakes' },
   { href: '/trust-score', icon: ShieldCheck, label: 'Trust Score' },
+  { href: '/simulation', icon: FlaskConical, label: 'Simulation' },
 ];
 
 function SidebarInnerContent() {
     const pathname = usePathname();
+    const { setOpenMobile } = useSidebar();
+
     return (
         <SidebarMenu>
         {menuItems.map((item) => (
@@ -43,6 +46,7 @@ function SidebarInnerContent() {
               asChild
               isActive={pathname === item.href}
               tooltip={{ children: item.label }}
+              onClick={() => setOpenMobile(false)}
             >
               <Link href={item.href}>
                 <item.icon />
@@ -56,50 +60,50 @@ function SidebarInnerContent() {
 }
 
 export function SiteSidebarTrigger() {
-    const { setOpenMobile } = useSidebar();
+    const { toggleSidebar } = useSidebar();
     return (
-        <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpenMobile(true)}>
+        <Button variant="ghost" size="icon" className="md:hidden" onClick={toggleSidebar}>
              <GuardianEyeIcon className="size-6 shrink-0 text-primary" />
              <span className='sr-only'>Open Menu</span>
         </Button>
     )
 }
 
-export function SiteSidebar({isMobile = false}) {
-  if (isMobile) {
-    return (
-        <>
-         <SidebarHeader className="flex flex-row items-center justify-between p-2">
-            <Link href="/" className="flex items-center gap-2">
-                <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
-                <span className="text-lg font-semibold text-foreground">GuardianEye</span>
-            </Link>
-            <SheetClose className="rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close</span>
-            </SheetClose>
-        </SidebarHeader>
-        <SidebarContent>
-            <SidebarInnerContent />
-        </SidebarContent>
-        </>
-    )
-  }
-
+export function SiteSidebar() {
+  const { state: sidebarState } = useSidebar();
+  
   return (
     <Sidebar>
-      <SidebarHeader className="hidden items-center justify-between md:flex">
+      <DefaultSidebarHeader className="flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
             <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
-            <span className="truncate text-lg font-semibold text-foreground group-data-[collapsible=icon]:hidden">
+            <span className={`truncate text-lg font-semibold text-foreground ${sidebarState === 'collapsed' ? 'hidden' : ''}`}>
               GuardianEye
             </span>
         </Link>
-        <SidebarTrigger className="hidden group-data-[collapsible=icon]:flex" />
-      </SidebarHeader>
+      </DefaultSidebarHeader>
       <SidebarContent>
         <SidebarInnerContent />
       </SidebarContent>
     </Sidebar>
   );
+}
+
+export function MobileSidebarContent() {
+    return (
+        <>
+         <SheetHeader className="p-4 border-b">
+            <SheetTitle className="flex items-center gap-2">
+                <Link href="/" className="flex items-center gap-2">
+                    <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
+                    <span className="text-lg font-semibold text-foreground">GuardianEye</span>
+                </Link>
+            </SheetTitle>
+             <SheetClose />
+        </SheetHeader>
+        <SidebarContent>
+            <SidebarInnerContent />
+        </SidebarContent>
+        </>
+    )
 }
