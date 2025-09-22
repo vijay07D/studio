@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Video,
   XCircle,
+  Users,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
@@ -43,7 +44,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { MOCK_MEDIA } from '@/lib/mock-video-deepfakes';
-import { Users } from 'lucide-react';
 
 type MediaItem = (typeof MOCK_MEDIA)[0] & {
   analysis?: AnalyzeVideoForDeepfakeOutput;
@@ -65,45 +65,47 @@ const SourceIcon = ({ source }: { source: string }) => {
 };
 
 export default function VideoDeepfakeDetectorPage() {
-  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
+    const [mediaItems, setMediaItems] = useState<MediaItem[]>(() =>
+        [...MOCK_MEDIA]
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        .map(item => ({...item, isLoading: true, error: false }))
+    );
 
-  // This is a simplified stand-in for a real data URI conversion
   const mockGetDataUri = async (url: string) => {
     // In a real app, you would fetch the media and convert it to a Base64 data URI.
-    // For this demo, we'll just pass a placeholder string to the AI,
-    // as the model doesn't actually need the real data to produce a mock analysis.
-    // The prompt is descriptive enough.
+    // For this demo, we pass a placeholder. The model doesn't need real data for a mock analysis.
     return `data:media/placeholder;base64,${url}`;
   };
 
   useEffect(() => {
-    const initialItems = [...MOCK_MEDIA].sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    ).map(item => ({...item, isLoading: true}));
-
-    setMediaItems(initialItems);
-
-    initialItems.forEach(async (item) => {
-        try {
-            const mediaDataUri = await mockGetDataUri(item.mediaUrl);
-            const result = await analyzeVideoForDeepfake({
-            mediaDataUri,
-            mediaType: item.mediaType as 'video' | 'audio',
+    const analyzeAllMedia = async () => {
+        const analysisPromises = mediaItems
+            .filter(item => item.isLoading)
+            .map(async (item) => {
+                try {
+                    const mediaDataUri = await mockGetDataUri(item.mediaUrl);
+                    const result = await analyzeVideoForDeepfake({
+                        mediaDataUri,
+                        mediaType: item.mediaType as 'video' | 'audio',
+                    });
+                    setMediaItems((prev) =>
+                        prev.map((m) =>
+                            m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
+                        )
+                    );
+                } catch (error) {
+                    console.error(`Error analyzing media ${item.id}:`, error);
+                    setMediaItems((prev) =>
+                        prev.map((m) =>
+                            m.id === item.id ? { ...m, isLoading: false, error: true } : m
+                        )
+                    );
+                }
             });
-            setMediaItems((prev) =>
-            prev.map((m) =>
-                m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
-            )
-            );
-        } catch (error) {
-            console.error(`Error analyzing media ${item.id}:`, error);
-            setMediaItems((prev) =>
-            prev.map((m) =>
-                m.id === item.id ? { ...m, isLoading: false, error: true } : m
-            )
-            );
-        }
-    });
+        await Promise.all(analysisPromises);
+    };
+    analyzeAllMedia();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -135,156 +137,156 @@ export default function VideoDeepfakeDetectorPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mediaItems.length === 0 && (
+              {mediaItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="h-24 text-center">
-                      <Loader2 className="mx-auto h-8 w-8 animate-spin text-muted-foreground" />
-                      <p className='mt-2 text-sm text-muted-foreground'>Waiting for media...</p>
+                        No media to display.
                     </TableCell>
                   </TableRow>
-                )}
-              {mediaItems.map((item) => {
-                const analysis = item.analysis;
-                return (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <SourceIcon source={item.source} />
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {item.sender}
-                    </TableCell>
-                    <TableCell className='text-sm text-muted-foreground'>
-                      {item.description}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {item.isLoading ? (
-                        <div className="flex items-center justify-center">
-                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                        </div>
-                      ) : analysis ? (
-                        <span
-                          className={`font-medium ${
-                            analysis.isDeepfake
-                              ? 'text-destructive'
-                              : 'text-green-600'
-                          }`}
-                        >
-                          {`${Math.round(analysis.confidenceScore * 100)}%`}
-                        </span>
-                      ) : (
-                        '-'
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.isLoading ? (
-                        <div className="flex items-center justify-end text-sm text-muted-foreground">
-                          Analyzing...
-                        </div>
-                      ) : item.error ? (
-                        <div className="flex items-center justify-end gap-2 text-destructive">
-                          <XCircle className="h-4 w-4" />
-                          <span>Analysis Failed</span>
-                        </div>
-                      ) : analysis?.isDeepfake ? (
-                        <div className="flex items-center justify-end gap-2 text-destructive">
-                          <AlertCircle className="h-4 w-4" />
-                          <span>Risk Detected</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-end gap-2 text-green-600">
-                          <ShieldCheck className="h-4 w-4" />
-                          <span>Authentic</span>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right text-sm text-muted-foreground">
-                      {formatDistanceToNow(new Date(item.timestamp), {
-                        addSuffix: true,
-                      })}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {!item.isLoading && analysis && (
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button variant="ghost" size="sm">
-                              <Info className="mr-2 h-4 w-4" /> View
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent className="max-w-2xl">
-                            <DialogHeader>
-                              <DialogTitle>
-                                Analysis for: "{item.description}"
-                              </DialogTitle>
-                              <DialogDescription>
-                                From: {item.sender}
-                              </DialogDescription>
-                            </DialogHeader>
-                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                              <div className="space-y-4">
-                                <Alert
-                                  variant={
-                                    analysis.isDeepfake
-                                      ? 'destructive'
-                                      : 'default'
-                                  }
-                                >
-                                  {analysis.isDeepfake ? (
-                                    <AlertCircle className="h-4 w-4" />
-                                  ) : (
-                                    <CheckCircle2 className="h-4 w-4" />
-                                  )}
-                                  <AlertTitle>
-                                    {analysis.isDeepfake
-                                      ? 'Deepfake Characteristics Detected'
-                                      : 'Media Appears to be Authentic'}
-                                  </AlertTitle>
-                                  <AlertDescription>
-                                    {analysis.explanation}
-                                  </AlertDescription>
-                                </Alert>
-                                <div>
-                                  <h3 className="mb-2 text-sm font-semibold">
-                                    Manipulation Confidence
-                                  </h3>
-                                  <div className="text-2xl font-bold">
-                                    {`${Math.round(
-                                      analysis.confidenceScore * 100
-                                    )}%`}
-                                  </div>
+                ) : (
+                    mediaItems.map((item) => {
+                        const analysis = item.analysis;
+                        return (
+                        <TableRow key={item.id}>
+                            <TableCell>
+                            <SourceIcon source={item.source} />
+                            </TableCell>
+                            <TableCell className="font-medium">
+                            {item.sender}
+                            </TableCell>
+                            <TableCell className='text-sm text-muted-foreground'>
+                            {item.description}
+                            </TableCell>
+                            <TableCell className="text-center">
+                            {item.isLoading ? (
+                                <div className="flex items-center justify-center">
+                                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                                 </div>
-                              </div>
-
-                              <Card>
-                                <CardContent className="p-0 bg-black rounded-lg">
-                                  {item.mediaType === 'video' ? (
-                                    <video
-                                        key={item.mediaUrl}
-                                        className="aspect-video w-full rounded-lg"
-                                        poster={item.posterUrl}
-                                        controls
-                                    >
-                                        <source src={item.mediaUrl} type="video/mp4" />
-                                        Your browser does not support the video tag.
-                                    </video>
-                                  ) : (
-                                    <div className="flex flex-col items-center justify-center aspect-video w-full rounded-lg bg-muted p-4">
-                                      <Mic className="h-16 w-16 text-muted-foreground mb-4" />
-                                      <audio key={item.mediaUrl} controls className="w-full">
-                                        <source src={item.mediaUrl} type="audio/mpeg" />
-                                        Your browser does not support the audio element.
-                                      </audio>
+                            ) : analysis ? (
+                                <span
+                                className={`font-medium ${
+                                    analysis.isDeepfake
+                                    ? 'text-destructive'
+                                    : 'text-green-600'
+                                }`}
+                                >
+                                {`${Math.round(analysis.confidenceScore * 100)}%`}
+                                </span>
+                            ) : (
+                                '-'
+                            )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                            {item.isLoading ? (
+                                <div className="flex items-center justify-end text-sm text-muted-foreground">
+                                Analyzing...
+                                </div>
+                            ) : item.error ? (
+                                <div className="flex items-center justify-end gap-2 text-destructive">
+                                <XCircle className="h-4 w-4" />
+                                <span>Analysis Failed</span>
+                                </div>
+                            ) : analysis?.isDeepfake ? (
+                                <div className="flex items-center justify-end gap-2 text-destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <span>Risk Detected</span>
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-end gap-2 text-green-600">
+                                <ShieldCheck className="h-4 w-4" />
+                                <span>Authentic</span>
+                                </div>
+                            )}
+                            </TableCell>
+                            <TableCell className="text-right text-sm text-muted-foreground">
+                            {formatDistanceToNow(new Date(item.timestamp), {
+                                addSuffix: true,
+                            })}
+                            </TableCell>
+                            <TableCell className="text-right">
+                            {!item.isLoading && analysis && (
+                                <Dialog>
+                                <DialogTrigger asChild>
+                                    <Button variant="ghost" size="sm">
+                                    <Info className="mr-2 h-4 w-4" /> View
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent className="max-w-2xl">
+                                    <DialogHeader>
+                                    <DialogTitle>
+                                        Analysis for: "{item.description}"
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                        From: {item.sender}
+                                    </DialogDescription>
+                                    </DialogHeader>
+                                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                    <div className="space-y-4">
+                                        <Alert
+                                        variant={
+                                            analysis.isDeepfake
+                                            ? 'destructive'
+                                            : 'default'
+                                        }
+                                        >
+                                        {analysis.isDeepfake ? (
+                                            <AlertCircle className="h-4 w-4" />
+                                        ) : (
+                                            <CheckCircle2 className="h-4 w-4" />
+                                        )}
+                                        <AlertTitle>
+                                            {analysis.isDeepfake
+                                            ? 'Deepfake Characteristics Detected'
+                                            : 'Media Appears to be Authentic'}
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            {analysis.explanation}
+                                        </AlertDescription>
+                                        </Alert>
+                                        <div>
+                                        <h3 className="mb-2 text-sm font-semibold">
+                                            Manipulation Confidence
+                                        </h3>
+                                        <div className="text-2xl font-bold">
+                                            {`${Math.round(
+                                            analysis.confidenceScore * 100
+                                            )}%`}
+                                        </div>
+                                        </div>
                                     </div>
-                                  )}
-                                </CardContent>
-                              </Card>
-                            </div>
-                          </DialogContent>
-                        </Dialog>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+
+                                    <Card>
+                                        <CardContent className="p-0 bg-black rounded-lg">
+                                        {item.mediaType === 'video' ? (
+                                            <video
+                                                key={item.mediaUrl}
+                                                className="aspect-video w-full rounded-lg"
+                                                poster={item.posterUrl}
+                                                controls
+                                            >
+                                                <source src={item.mediaUrl} type="video/mp4" />
+                                                Your browser does not support the video tag.
+                                            </video>
+                                        ) : (
+                                            <div className="flex flex-col items-center justify-center aspect-video w-full rounded-lg bg-muted p-4">
+                                            <Mic className="h-16 w-16 text-muted-foreground mb-4" />
+                                            <audio key={item.mediaUrl} controls className="w-full">
+                                                <source src={item.mediaUrl} type="audio/mpeg" />
+                                                Your browser does not support the audio element.
+                                            </audio>
+                                            </div>
+                                        )}
+                                        </CardContent>
+                                    </Card>
+                                    </div>
+                                </DialogContent>
+                                </Dialog>
+                            )}
+                            </TableCell>
+                        </TableRow>
+                        );
+                    })
+                )}
             </TableBody>
           </Table>
         </CardContent>
@@ -292,3 +294,5 @@ export default function VideoDeepfakeDetectorPage() {
     </main>
   );
 }
+
+    
