@@ -12,7 +12,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { GuardianEyeIcon } from '@/components/guardian-eye-icon';
-import { Button } from './ui/button';
 import { useSidebar } from '@/hooks/use-sidebar-provider';
 import { 
     Sidebar,
@@ -22,8 +21,7 @@ import {
     SidebarMenuItem,
     SidebarMenuButton,
 } from './ui/sidebar';
-import { SheetClose, SheetHeader, SheetTitle } from './ui/sheet';
-
+import { SheetHeader, SheetTitle, SheetClose } from './ui/sheet';
 
 const menuItems = [
   { href: '/', icon: LayoutDashboard, label: 'Dashboard' },
@@ -59,22 +57,12 @@ function SidebarInnerContent() {
     )
 }
 
-export function SiteSidebarTrigger() {
-    const { toggleSidebar } = useSidebar();
-    return (
-        <Button variant="ghost" size="icon" className="md:hidden" onClick={toggleSidebar}>
-             <GuardianEyeIcon className="size-6 shrink-0 text-primary" />
-             <span className='sr-only'>Open Menu</span>
-        </Button>
-    )
-}
-
 export function SiteSidebar() {
   const { state: sidebarState } = useSidebar();
   
   return (
     <Sidebar>
-      <DefaultSidebarHeader className="flex items-center justify-between">
+      <DefaultSidebarHeader>
         <Link href="/" className="flex items-center gap-2">
             <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
             <span className={`truncate text-lg font-semibold text-foreground ${sidebarState === 'collapsed' ? 'hidden' : ''}`}>
@@ -93,7 +81,7 @@ export function MobileSidebarContent() {
     return (
         <>
          <SheetHeader className="p-4 border-b">
-            <SheetTitle className="flex items-center gap-2">
+            <SheetTitle asChild>
                 <Link href="/" className="flex items-center gap-2">
                     <GuardianEyeIcon className="size-8 shrink-0 text-primary" />
                     <span className="text-lg font-semibold text-foreground">GuardianEye</span>
@@ -101,9 +89,9 @@ export function MobileSidebarContent() {
             </SheetTitle>
              <SheetClose />
         </SheetHeader>
-        <SidebarContent>
+        <div className='p-2'>
             <SidebarInnerContent />
-        </SidebarContent>
+        </div>
         </>
     )
 }

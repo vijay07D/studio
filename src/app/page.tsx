@@ -107,7 +107,7 @@ export default function DashboardPage() {
   const [messages, setMessages] = useState<MessageWithAnalysis[]>(() => 
     MOCK_MESSAGES.map((msg) => ({
       ...msg,
-      isLoading: false, 
+      isLoading: true, // Start in loading state
       error: false,
     })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
   );
@@ -122,36 +122,36 @@ export default function DashboardPage() {
     },
   });
   
-  const analyzeSingleMessage = useCallback(async (msg: MessageWithAnalysis) => {
-    if (!msg) return;
-
-    setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, isLoading: true, error: false } : m));
+  const analyzeSingleMessage = useCallback(async (msgId: string) => {
+    const msgToAnalyze = messages.find(m => m.id === msgId);
+    if (!msgToAnalyze) return;
 
     try {
       const result = await analyzeMessageForScam({
-        messageContent: msg.content,
-        sourceApp: msg.source,
-        sender: msg.sender,
+        messageContent: msgToAnalyze.content,
+        sourceApp: msgToAnalyze.source,
+        sender: msgToAnalyze.sender,
       });
       setMessages(prev => 
-        prev.map(m => m.id === msg.id ? { ...m, isLoading: false, analysis: result } : m)
+        prev.map(m => m.id === msgId ? { ...m, isLoading: false, analysis: result, error: false } : m)
       );
     } catch (error) {
-      console.error(`Error analyzing message ${msg.id}:`, error);
+      console.error(`Error analyzing message ${msgId}:`, error);
       setMessages(prev => 
-        prev.map(m => m.id === msg.id ? { ...m, isLoading: false, error: true } : m)
+        prev.map(m => m.id === msgId ? { ...m, isLoading: false, error: true } : m)
       );
     }
-  }, []);
+  }, [messages]);
 
   useEffect(() => {
-    // Analyze all messages that don't have an analysis yet on initial load
+    // Analyze all messages that don't have an analysis yet
     messages.forEach(msg => {
-      if (!msg.analysis && !msg.isLoading && !msg.error) {
-        analyzeSingleMessage(msg);
+      if (msg.isLoading) { // Check isLoading flag
+        analyzeSingleMessage(msg.id);
       }
     });
-    // This effect should only run once on mount
+    // Disabling exhaustive-deps because we only want this to run once on mount
+    // to kick off the initial analysis for all messages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
