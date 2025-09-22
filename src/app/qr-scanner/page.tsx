@@ -17,7 +17,6 @@ import Webcam from 'react-webcam';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { readFileAsDataURL } from '@/lib/utils';
-import jsQR from 'jsqr';
 
 import type { AnalyzeQrCodeContentOutput } from '@/ai/flows/analyze-qr-code-content';
 import { analyzeQrCodeContent } from '@/ai/flows/analyze-qr-code-content';

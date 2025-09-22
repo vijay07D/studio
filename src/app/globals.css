@@ -2,10 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer base {
   :root {
     --background: 240 10% 97%;
@@ -42,6 +38,7 @@ body {
     --sidebar-border: 240 5% 25%;
     --sidebar-ring: 262 90% 70%;
   }
+
   .dark {
     --background: 240 5% 10%;
     --foreground: 240 5% 95%;

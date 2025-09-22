@@ -10,14 +10,12 @@ import {
   Smartphone,
   Twitter,
   Users,
-  Warehouse,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { AnalyzeMessageOutput } from '@/ai/flows/analyze-message-for-scam';
 import { analyzeMessageForScam } from '@/ai/flows/analyze-message-for-scam';
 import { PageHeader } from '@/components/page-header';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Card,
