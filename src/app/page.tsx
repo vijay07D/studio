@@ -85,6 +85,14 @@ export default function DashboardPage() {
   const { toast } = useToast();
 
   const handleAnalyze = useCallback(async (messageToAnalyze: MessageWithAnalysis) => {
+    // Prevent re-analyzing
+    if (messageToAnalyze.analysis || messageToAnalyze.isLoading) return;
+  
+    // Set loading state for the specific message
+    setMessages(prev => 
+      prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: true, error: false } : m)
+    );
+  
     try {
       const result = await analyzeMessageForScam({
         messageContent: messageToAnalyze.content,
@@ -100,7 +108,7 @@ export default function DashboardPage() {
         toast({
           variant: 'destructive',
           title: `Threat Detected: ${result.scamCategory}`,
-          description: result.explanation,
+          description: result.explanation.substring(0, 100) + '...',
         });
       }
 
