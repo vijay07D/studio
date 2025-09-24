@@ -6,7 +6,6 @@ import {
   Link2,
   LayoutDashboard,
   Video,
-  FlaskConical,
   ChevronLeft,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -32,7 +31,6 @@ const menuItems = [
     label: 'Video/Voice Deepfakes',
   },
   { href: '/trust-score', icon: ShieldCheck, label: 'Trust Score' },
-  { href: '/simulation', icon: FlaskConical, label: 'Simulation' },
 ];
 
 function SidebarMenuButton({
