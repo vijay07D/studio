@@ -6,6 +6,7 @@ import {
   Loader2,
   Mail,
   MessageSquare,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Users,
@@ -86,7 +87,7 @@ export default function DashboardPage() {
 
   const handleAnalyze = useCallback(async (messageToAnalyze: MessageWithAnalysis) => {
     // Prevent re-analyzing
-    if (messageToAnalyze.analysis || messageToAnalyze.isLoading) return;
+    if (messageToAnalyze.analysis) return;
   
     // Set loading state for the specific message
     setMessages(prev => 
@@ -121,28 +122,18 @@ export default function DashboardPage() {
   }, [toast]);
 
   useEffect(() => {
-    const reversedMockMessages = [...MOCK_MESSAGES].reverse();
-    let messageIndex = 0;
+    const initialMessages = MOCK_MESSAGES.map(m => ({
+      ...m,
+      isLoading: false, 
+      error: false,
+      timestamp: new Date().toISOString()
+    })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-    const intervalId = setInterval(() => {
-      if (messageIndex < reversedMockMessages.length) {
-        const newMessage = {
-          ...reversedMockMessages[messageIndex],
-          timestamp: new Date().toISOString(),
-          isLoading: true,
-          error: false,
-        };
-        
-        setMessages(prev => [newMessage, ...prev]);
-        handleAnalyze(newMessage);
+    setMessages(initialMessages);
 
-        messageIndex++;
-      } else {
-        clearInterval(intervalId);
-      }
-    }, 12000); // Add a new message every 12 seconds
-
-    return () => clearInterval(intervalId);
+    initialMessages.forEach(msg => {
+      handleAnalyze(msg);
+    });
   }, [handleAnalyze]);
 
 
@@ -250,7 +241,7 @@ export default function DashboardPage() {
                   <TableHead className="w-[150px] text-center">Category</TableHead>
                   <TableHead className="w-[150px] text-right">Status</TableHead>
                   <TableHead className="w-[120px] text-right">Received</TableHead>
-                  <TableHead className="w-[120px] text-center">Details</TableHead>
+                  <TableHead className="w-[120px] text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -348,8 +339,15 @@ export default function DashboardPage() {
                               </DialogContent>
                             </Dialog>
                           ) : (
-                            <Button variant="ghost" size="sm" disabled>
-                              <Info className="mr-2 h-4 w-4" /> View
+                            <Button variant="ghost" size="sm" onClick={() => handleAnalyze(message)} disabled={message.isLoading}>
+                               {message.isLoading ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                               ) : message.error ? (
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                               ) : (
+                                <ShieldCheck className="mr-2 h-4 w-4" />
+                               )}
+                              {message.error ? 'Retry' : 'Analyze'}
                             </Button>
                           )}
                         </TableCell>
