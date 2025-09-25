@@ -18,5 +18,5 @@ This project uses Google's Generative AI. To run the scam analysis features, you
 
 3.  **Install dependencies and run:**
     *   Run `npm install` to install all required packages.
-    *   Run `npm run dev` to start the development server.
+    *   Run `npm run dev` to start the development server. This will make the app available at `http://localhost:9002`.
     *   In a separate terminal, run `npm run genkit:dev` to start the AI flows.

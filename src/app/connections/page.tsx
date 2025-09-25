@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
 
 const connectionApps = [
   { id: 'gmail', name: 'Gmail', icon: Mail, category: 'Email' },
@@ -31,6 +32,7 @@ const connectionApps = [
 ];
 
 export default function ConnectionsPage() {
+  const { toast } = useToast();
   const [connectedStatus, setConnectedStatus] = useState<Record<string, boolean>>(
     {
       gmail: true,
@@ -43,8 +45,19 @@ export default function ConnectionsPage() {
     }
   );
 
-  const toggleConnection = (id: string) => {
+  const toggleConnection = (id: string, name: string) => {
     setConnectedStatus((prev) => ({ ...prev, [id]: !prev[id] }));
+    if (id === 'gmail') {
+      toast({
+        title: 'Gmail Connection',
+        description: 'In a real app, this would start the Gmail connection process.',
+      });
+    } else {
+      toast({
+        title: `${name} Connection`,
+        description: `Toggled ${name} connection status.`,
+      });
+    }
   };
 
   const appsByCategory = connectionApps.reduce(
@@ -85,7 +98,7 @@ export default function ConnectionsPage() {
                   </div>
                   <Switch
                     checked={!!connectedStatus[app.id]}
-                    onCheckedChange={() => toggleConnection(app.id)}
+                    onCheckedChange={() => toggleConnection(app.id, app.name)}
                     aria-label={`Connect ${app.name}`}
                   />
                 </div>
