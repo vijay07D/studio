@@ -186,15 +186,10 @@ export default function DashboardPage() {
     ].filter(d => d.threats > 0);
   }, [messages]);
 
-
-  const { scams, safe, analyzedCount } = useMemo(() => {
-    const analyzedMessages = messages.filter(m => m.analysis);
-    return {
-      scams: analyzedMessages.filter(m => m.analysis?.isScam).length,
-      safe: analyzedMessages.filter(m => !m.analysis?.isScam).length,
-      analyzedCount: analyzedMessages.length,
-    }
-  }, [messages]);
+  const analyzedMessages = messages.filter(m => m.analysis);
+  const scams = analyzedMessages.filter(m => m.analysis?.isScam).length;
+  const safe = analyzedMessages.filter(m => !m.analysis?.isScam).length;
+  const analyzedCount = analyzedMessages.length;
 
 
   return (
