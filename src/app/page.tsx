@@ -111,6 +111,12 @@ export default function DashboardPage() {
           title: `Threat Detected: ${result.scamCategory}`,
           description: result.explanation.substring(0, 100) + '...',
         });
+      } else {
+        toast({
+          variant: 'success',
+          title: 'Message is Safe',
+          description: `Message from ${messageToAnalyze.sender} appears to be safe.`,
+        });
       }
 
     } catch (error) {
@@ -122,7 +128,32 @@ export default function DashboardPage() {
   }, [toast]);
 
   useEffect(() => {
-    const initialMessages = MOCK_MESSAGES.map(m => ({
+    const scamMessages = MOCK_MESSAGES.filter(m => m.isScam);
+    const safeMessages = MOCK_MESSAGES.filter(m => !m.isScam);
+    
+    const orderedMessages = [];
+    let scamIndex = 0;
+    let safeIndex = 0;
+
+    // Create a list of 2 threats, 1 safe, repeating
+    for (let i = 0; i < MOCK_MESSAGES.length; i++) {
+      if (i % 3 === 2) { // Every 3rd message
+        if (safeIndex < safeMessages.length) {
+          orderedMessages.push(safeMessages[safeIndex++]);
+        } else if (scamIndex < scamMessages.length) {
+          orderedMessages.push(scamMessages[scamIndex++]);
+        }
+      } else {
+        if (scamIndex < scamMessages.length) {
+          orderedMessages.push(scamMessages[scamIndex++]);
+        } else if (safeIndex < safeMessages.length) {
+          orderedMessages.push(safeMessages[safeIndex++]);
+        }
+      }
+    }
+
+
+    const initialMessages = orderedMessages.map(m => ({
       ...m,
       isLoading: false, 
       error: false,
