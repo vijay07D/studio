@@ -93,6 +93,7 @@ export function SiteSidebar() {
 
   const handleSignIn = () => {
     toast({
+      variant: 'success',
       title: 'Feature Coming Soon!',
       description: 'Google Sign-In will be available in a future update.',
     });
