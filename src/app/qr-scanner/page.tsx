@@ -83,23 +83,34 @@ export default function QrScannerPage() {
   const { register, handleSubmit, watch, setValue } = form;
   const watchedFiles = watch('image');
 
-  useEffect(() => {
-    navigator.mediaDevices
-      .getUserMedia({ video: true })
-      .then((stream) => {
+ useEffect(() => {
+    const getCameraPermission = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({video: true});
         setHasCameraPermission(true);
+        // Stop the stream immediately, we only wanted to check for permission
         stream.getTracks().forEach(track => track.stop());
-      })
-      .catch(() => {
+      } catch (error) {
+        console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
-      });
+      }
+    };
+
+    getCameraPermission();
   }, []);
 
   const captureAndAnalyze = useCallback(async () => {
     if (isLoading || !webcamRef.current) return;
   
     const imageSrc = webcamRef.current.getScreenshot();
-    if (!imageSrc) return;
+    if (!imageSrc) {
+      toast({
+        variant: 'destructive',
+        title: 'Camera Error',
+        description: 'Could not capture an image from the camera.',
+      });
+      return;
+    }
   
     setIsLoading(true);
     setAnalysisResult(null);
@@ -114,7 +125,7 @@ export default function QrScannerPage() {
         variant: 'destructive',
         title: 'Analysis Failed',
         description:
-          'Could not analyze the QR code from camera. Please try again.',
+          'Could not analyze the QR code from the camera. Please try again.',
       });
     } finally {
       setIsLoading(false);
@@ -185,13 +196,20 @@ export default function QrScannerPage() {
                   {hasCameraPermission === undefined && (
                      <div className="flex h-full items-center justify-center">
                         <Loader2 className="h-8 w-8 animate-spin" />
+                        <p className="ml-2 text-muted-foreground">Checking camera...</p>
                      </div>
                   )}
                   {hasCameraPermission === false && (
                     <div className="flex h-full flex-col items-center justify-center p-4 text-center">
-                       <AlertCircle className="h-8 w-8 text-destructive" />
-                       <p className="mt-2 font-medium">Camera access denied.</p>
-                       <p className="text-sm text-muted-foreground">Please enable camera permissions in your browser settings to use this feature.</p>
+                       <Alert variant="destructive" className="items-center">
+                        <AlertCircle className="h-6 w-6"/>
+                        <div>
+                          <AlertTitle>Camera Access Denied</AlertTitle>
+                          <AlertDescription>
+                            Please enable camera permissions in your browser settings to use this feature.
+                          </AlertDescription>
+                        </div>
+                       </Alert>
                      </div>
                   )}
                   {hasCameraPermission && (

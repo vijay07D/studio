@@ -13,10 +13,12 @@ This project uses Google's Generative AI. To run the scam analysis features, you
 
 2.  **Set up your environment:**
     *   Create a new file in the root of the project named `.env`.
-    *   Copy the contents of `.env.example` into your new `.env` file.
-    *   Paste your API key into the `.env` file as the value for `GEMINI_API_KEY`.
+    *   Add the following line to your new `.env` file, replacing `YOUR_API_KEY_HERE` with the key you generated:
+        ```
+        GEMINI_API_KEY=YOUR_API_KEY_HERE
+        ```
 
 3.  **Install dependencies and run:**
     *   Run `npm install` to install all required packages.
     *   Run `npm run dev` to start the development server. This will make the app available at `http://localhost:9002`.
-    *   In a separate terminal, run `npm run genkit:dev` to start the AI flows.
+    *   In a separate terminal, run `npm run genkit:dev` to start the AI flows. The AI backend runs on a separate port but is automatically accessed by the Next.js app.
