@@ -85,13 +85,17 @@ export default function QrScannerPage() {
 
  useEffect(() => {
     const getCameraPermission = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({video: true});
-        setHasCameraPermission(true);
-        // Stop the stream immediately, we only wanted to check for permission
-        stream.getTracks().forEach(track => track.stop());
-      } catch (error) {
-        console.error('Error accessing camera:', error);
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({video: true});
+          setHasCameraPermission(true);
+          // Stop the stream immediately, we only wanted to check for permission
+          stream.getTracks().forEach(track => track.stop());
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+        }
+      } else {
         setHasCameraPermission(false);
       }
     };

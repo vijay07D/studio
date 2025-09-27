@@ -12,7 +12,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, LabelList } from 'recharts';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -168,7 +168,7 @@ export default function DashboardPage() {
   }, [handleAnalyze]);
 
 
-  const chartData = useMemo(() => {
+  const chartData = (() => {
     const threatsBySource: Record<string, number> = { Email: 0, SMS: 0, 'Social Media': 0, Other: 0};
     messages.forEach(msg => {
       if (msg.analysis?.isScam) {
@@ -184,7 +184,7 @@ export default function DashboardPage() {
       { source: 'Social', threats: threatsBySource['Social Media'] },
       { source: 'Other', threats: threatsBySource.Other },
     ].filter(d => d.threats > 0);
-  }, [messages]);
+  })();
 
   const analyzedMessages = messages.filter(m => m.analysis);
   const scams = analyzedMessages.filter(m => m.analysis?.isScam).length;
