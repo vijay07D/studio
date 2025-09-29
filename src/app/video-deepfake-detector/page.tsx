@@ -117,13 +117,13 @@ export default function VideoDeepfakeDetectorPage() {
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
       <PageHeader
         title="Video & Voice Deepfake Detector"
-        description="Analyze incoming media like videos and voice messages for deepfake characteristics."
+        description="Analyze incoming video calls, voice messages, and other media for deepfake characteristics."
       />
       <Card>
         <CardHeader>
           <CardTitle>Real-time Media Analysis Feed</CardTitle>
           <CardDescription>
-            Media files are scanned for deepfake characteristics upon receipt.
+            Live calls and media files are scanned for deepfake characteristics upon receipt.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -295,3 +295,5 @@ export default function VideoDeepfakeDetectorPage() {
     </main>
   );
 }
+
+    

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 9002 --hostname 0.0.0.0",
-    "genkit:dev": "genkit dev src/ai/dev.ts",
+    "genkit:dev": "genkit dev src/app/layout.tsx",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -66,3 +66,5 @@
     "typescript": "^5"
   }
 }
+
+    
