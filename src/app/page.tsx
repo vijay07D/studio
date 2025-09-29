@@ -55,7 +55,7 @@ import { useToast } from '@/hooks/use-toast';
 const chartConfig = {
   threats: {
     label: 'Threats',
-    color: 'hsl(var(--destructive))',
+    color: 'hsl(var(--primary))',
   },
 };
 
@@ -155,9 +155,11 @@ export default function DashboardPage() {
 
   const { analyzedCount, scams, safe } = useMemo(() => {
     const analyzedMessages = messages.filter(m => m.analysis);
-    const scams = analyzedMessages.filter(m => m.analysis?.isScam).length;
-    const safe = analyzedMessages.filter(m => !m.analysis?.isScam).length;
-    return { analyzedCount: analyzedMessages.length, scams, safe };
+    return {
+        analyzedCount: analyzedMessages.length,
+        scams: analyzedMessages.filter(m => m.analysis?.isScam).length,
+        safe: analyzedMessages.filter(m => !m.analysis?.isScam).length,
+      };
   }, [messages]);
 
 
@@ -322,28 +324,13 @@ export default function DashboardPage() {
                                       {analysis.explanation}
                                     </AlertDescription>
                                   </Alert>
-                                  <Card>
-                                    <CardHeader>
-                                      <CardTitle className="text-base">Original Message</CardTitle>
-                                    </CardHeader>
-                                    <CardContent>
-                                      <p className="text-sm text-muted-foreground">{message.content}</p>
-                                    </CardContent>
-                                  </Card>
                                 </div>
                               </DialogContent>
                             </Dialog>
                           ) : (
-                            <Button variant="ghost" size="sm" onClick={() => handleAnalyze(message)} disabled={message.isLoading}>
-                               {message.isLoading ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                               ) : message.error ? (
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                               ) : (
-                                <ShieldCheck className="mr-2 h-4 w-4" />
-                               )}
-                              {message.error ? 'Retry' : 'Analyze'}
-                            </Button>
+                             <Button variant="ghost" size="sm" disabled>
+                               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> ...
+                             </Button>
                           )}
                         </TableCell>
                       </TableRow>
@@ -354,63 +341,52 @@ export default function DashboardPage() {
             </Table>
           </CardContent>
         </Card>
-        <div className="space-y-6">
-            <Card>
+        <Card>
             <CardHeader>
-                <CardTitle>Threats by Source</CardTitle>
-                <CardDescription>
-                Breakdown of detected threats from your connected accounts.
-                </CardDescription>
+              <CardTitle>Threats by Source</CardTitle>
+              <CardDescription>A breakdown of detected threats by origin.</CardDescription>
             </CardHeader>
             <CardContent>
-                {chartData.length > 0 ? (
-                    <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                        data={chartData}
-                        layout="vertical"
-                        margin={{ top: 0, right: 40, bottom: 0, left: 0 }}
-                        barSize={32}
-                        >
-                        <CartesianGrid horizontal={false} />
-                        <YAxis
-                            dataKey="source"
-                            type="category"
-                            tickLine={false}
-                            axisLine={false}
-                            tickMargin={10}
-                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+              {chartData.length > 0 ? (
+                <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                  <BarChart accessibilityLayer data={chartData} layout="vertical" margin={{left: 10, right: 40}}>
+                    <CartesianGrid horizontal={false} />
+                    <YAxis 
+                      dataKey="source" 
+                      type="category" 
+                      tickLine={false} 
+                      axisLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                    />
+                    <XAxis dataKey="threats" type="number" hide />
+                    <ChartTooltip
+                      cursor={{ fill: 'hsl(var(--accent))' }}
+                      content={<ChartTooltipContent hideLabel />}
+                    />
+                    <Bar dataKey="threats" fill="hsl(var(--primary))" radius={4}>
+                       <LabelList 
+                          dataKey="threats" 
+                          position="right" 
+                          offset={8} 
+                          className="fill-foreground font-medium"
+                          fontSize={12}
                         />
-                        <XAxis dataKey="threats" type="number" hide />
-                        <ChartTooltip
-                            cursor={{ fill: 'hsl(var(--accent))' }}
-                            content={<ChartTooltipContent indicator="dot" />}
-                        />
-                        <Bar dataKey="threats" radius={[0, 4, 4, 0]} fill="var(--color-threats)">
-                            <LabelList 
-                                dataKey="threats" 
-                                position="right"
-                                offset={8}
-                                className="fill-foreground font-medium"
-                                fontSize={12}
-                            />
-                        </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
-                    </ChartContainer>
-                ) : (
-                    <div className="flex h-[250px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
-                    <ShieldCheck className="h-12 w-12 text-muted-foreground" />
-                    <p className="mt-4 text-sm text-muted-foreground">No threats detected yet.</p>
-                    <p className="text-xs text-muted-foreground">Scan messages to see results.</p>
-                    </div>
-                )}
+                    </Bar>
+                  </BarChart>
+                </ChartContainer>
+              ) : (
+                <div className="flex h-[250px] w-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
+                  <div className="text-center">
+                    <ShieldCheck className="mx-auto h-12 w-12 text-muted-foreground" />
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      No threats detected yet.
+                    </p>
+                  </div>
+                </div>
+              )}
             </CardContent>
-            </Card>
-        </div>
+          </Card>
       </div>
     </main>
   );
 }
-
-    
