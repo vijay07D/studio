@@ -27,11 +27,6 @@ import { useToast } from '@/hooks/use-toast';
 import { readFileAsDataURL } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 
-const ACCEPTED_MEDIA_TYPES = {
-    'video/*': ['.MP4', '.MOV', '.AVI', '.MKV'],
-    'audio/*': ['.MP3', '.WAV', '.AAC', '.M4A'],
-};
-
 export default function VideoDeepfakeDetectorPage() {
   const [analysisResult, setAnalysisResult] =
     useState<AnalyzeVideoForDeepfakeOutput | null>(null);
@@ -68,7 +63,6 @@ export default function VideoDeepfakeDetectorPage() {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: ACCEPTED_MEDIA_TYPES,
     multiple: false,
   });
 
