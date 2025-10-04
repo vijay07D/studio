@@ -3,17 +3,13 @@
 import {
   AlertCircle,
   CheckCircle2,
-  Info,
   Loader2,
   Mic,
-  Phone,
-  ShieldCheck,
+  Upload,
   Video,
-  XCircle,
-  Users,
 } from 'lucide-react';
-import { useState, useEffect, useCallback } from 'react';
-import { formatDistanceToNow } from 'date-fns';
+import { useState, useCallback } from 'react';
+import { useDropzone } from 'react-dropzone';
 
 import type { AnalyzeVideoForDeepfakeOutput } from '@/ai/flows/analyze-video-for-deepfake';
 import { analyzeVideoForDeepfake } from '@/ai/flows/analyze-video-for-deepfake';
@@ -27,273 +23,248 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { MOCK_MEDIA } from '@/lib/mock-video-deepfakes';
+import { useToast } from '@/hooks/use-toast';
+import { readFileAsDataURL } from '@/lib/utils';
+import { Progress } from '@/components/ui/progress';
 
-type MediaItem = (typeof MOCK_MEDIA)[0] & {
-  analysis?: AnalyzeVideoForDeepfakeOutput;
-  isLoading: boolean;
-  error?: boolean;
-};
-
-const SourceIcon = ({ source }: { source: string }) => {
-  switch (source) {
-    case 'social-media':
-      return <Users className="h-5 w-5 text-muted-foreground" />;
-    case 'video-call':
-      return <Phone className="h-5 w-5 text-muted-foreground" />;
-    case 'voicemail':
-        return <Mic className="h-5 w-5 text-muted-foreground" />;
-    default:
-      return <Video className="h-5 w-5 text-muted-foreground" />;
-  }
+const ACCEPTED_MEDIA_TYPES = {
+    'video/*': ['.MP4', '.MOV', '.AVI', '.MKV'],
+    'audio/*': ['.MP3', '.WAV', '.AAC', '.M4A'],
 };
 
 export default function VideoDeepfakeDetectorPage() {
-    const [mediaItems, setMediaItems] = useState<MediaItem[]>(() =>
-        [...MOCK_MEDIA]
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-        .map(item => ({...item, isLoading: false, error: false }))
-    );
+  const [analysisResult, setAnalysisResult] =
+    useState<AnalyzeVideoForDeepfakeOutput | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
-  const mockGetDataUri = async (url: string) => {
-    // In a real app, you would fetch the media and convert it to a Base64 data URI.
-    // For this demo, we pass a placeholder. The model doesn't need real data for a mock analysis.
-    return `data:media/placeholder;base64,${url}`;
-  };
+  const { toast } = useToast();
 
-  const analyzeMediaItem = useCallback(async (item: MediaItem) => {
-    if (!item || item.isLoading) return;
-    
-    setMediaItems(prev => prev.map(m => m.id === item.id ? { ...m, isLoading: true, error: false } : m));
-    
-    try {
-      const mediaDataUri = await mockGetDataUri(item.mediaUrl);
-      const result = await analyzeVideoForDeepfake({
-        mediaDataUri,
-        mediaType: item.mediaType as 'video' | 'audio',
-      });
-      setMediaItems((prev) =>
-        prev.map((m) =>
-          m.id === item.id ? { ...m, isLoading: false, analysis: result } : m
-        )
-      );
-    } catch (error) {
-      console.error(`Error analyzing media ${item.id}:`, error);
-      setMediaItems((prev) =>
-        prev.map((m) =>
-          m.id === item.id ? { ...m, isLoading: false, error: true } : m
-        )
-      );
+  const onDrop = useCallback((acceptedFiles: File[]) => {
+    if (acceptedFiles.length > 0) {
+      const selectedFile = acceptedFiles[0];
+      setFile(selectedFile);
+      setAnalysisResult(null);
+
+      const objectUrl = URL.createObjectURL(selectedFile);
+      setPreview(objectUrl);
+      
+      // Simulate upload progress for user feedback
+      setUploadProgress(0);
+      const timer = setInterval(() => {
+        setUploadProgress((oldProgress) => {
+          if (oldProgress === 100) {
+            clearInterval(timer);
+            return 100;
+          }
+          const diff = Math.random() * 20;
+          return Math.min(oldProgress + diff, 100);
+        });
+      }, 200);
     }
   }, []);
 
-  useEffect(() => {
-    mediaItems.forEach(item => {
-        if (!item.analysis && !item.isLoading && !item.error) {
-            analyzeMediaItem(item);
-        }
-    });
-    // This effect runs on changes to mediaItems, allowing re-analysis if needed,
-    // but the internal guardrails in analyzeMediaItem prevent infinite loops.
-  }, [mediaItems, analyzeMediaItem]);
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: ACCEPTED_MEDIA_TYPES,
+    multiple: false,
+  });
+
+  const handleAnalyze = async () => {
+    if (!file) {
+      toast({
+        variant: 'destructive',
+        title: 'No file selected',
+        description: 'Please upload a video or audio file to analyze.',
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    setAnalysisResult(null);
+
+    try {
+      const mediaDataUri = await readFileAsDataURL(file);
+      const mediaType = file.type.startsWith('video') ? 'video' : 'audio';
+
+      const result = await analyzeVideoForDeepfake({ mediaDataUri, mediaType });
+      setAnalysisResult(result);
+    } catch (error) {
+      console.error('Error analyzing media:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Analysis Failed',
+        description: 'Could not analyze the media file. Please try again.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const isDeepfake = analysisResult ? analysisResult.isDeepfake : false;
+  const isVideo = file?.type.startsWith('video');
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
       <PageHeader
         title="Video & Voice Deepfake Detector"
-        description="Analyze incoming video calls, voice messages, and other media for deepfake characteristics."
+        description="Upload a video or audio file to analyze it for deepfake characteristics."
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>Real-time Media Analysis Feed</CardTitle>
-          <CardDescription>
-            Live calls and media files are scanned for deepfake characteristics upon receipt.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[50px]"></TableHead>
-                <TableHead className="w-[180px]">Source</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead className="w-[200px] text-center">
-                  Manipulation Confidence
-                </TableHead>
-                <TableHead className="w-[150px] text-right">Status</TableHead>
-                <TableHead className="w-[120px] text-right">Received</TableHead>
-                <TableHead className="w-[120px] text-right">Details</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {mediaItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
-                        No media to display.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                    mediaItems.map((item) => {
-                        const analysis = item.analysis;
-                        return (
-                        <TableRow key={item.id}>
-                            <TableCell>
-                            <SourceIcon source={item.source} />
-                            </TableCell>
-                            <TableCell className="font-medium">
-                            {item.sender}
-                            </TableCell>
-                            <TableCell className='text-sm text-muted-foreground'>
-                            {item.description}
-                            </TableCell>
-                            <TableCell className="text-center">
-                            {item.isLoading ? (
-                                <div className="flex items-center justify-center">
-                                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                                </div>
-                            ) : analysis ? (
-                                <span
-                                className={`font-medium ${
-                                    analysis.isDeepfake
-                                    ? 'text-destructive'
-                                    : 'text-green-600'
-                                }`}
-                                >
-                                {`${Math.round(analysis.confidenceScore * 100)}%`}
-                                </span>
-                            ) : (
-                                '-'
-                            )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                            {item.isLoading ? (
-                                <div className="flex items-center justify-end text-sm text-muted-foreground">
-                                Analyzing...
-                                </div>
-                            ) : item.error ? (
-                                <div className="flex items-center justify-end gap-2 text-destructive">
-                                <XCircle className="h-4 w-4" />
-                                <span>Analysis Failed</span>
-                                </div>
-                            ) : analysis?.isDeepfake ? (
-                                <div className="flex items-center justify-end gap-2 text-destructive">
-                                <AlertCircle className="h-4 w-4" />
-                                <span>Risk Detected</span>
-                                </div>
-                            ) : (
-                                <div className="flex items-center justify-end gap-2 text-green-600">
-                                <ShieldCheck className="h-4 w-4" />
-                                <span>Authentic</span>
-                                </div>
-                            )}
-                            </TableCell>
-                            <TableCell className="text-right text-sm text-muted-foreground">
-                            {formatDistanceToNow(new Date(item.timestamp), {
-                                addSuffix: true,
-                            })}
-                            </TableCell>
-                            <TableCell className="text-right">
-                            {!item.isLoading && analysis && (
-                                <Dialog>
-                                <DialogTrigger asChild>
-                                    <Button variant="ghost" size="sm">
-                                    <Info className="mr-2 h-4 w-4" /> View
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent className="max-w-2xl">
-                                    <DialogHeader>
-                                    <DialogTitle>
-                                        Analysis for: "{item.description}"
-                                    </DialogTitle>
-                                    <DialogDescription>
-                                        From: {item.sender}
-                                    </DialogDescription>
-                                    </DialogHeader>
-                                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                    <div className="space-y-4">
-                                        <Alert
-                                        variant={
-                                            analysis.isDeepfake
-                                            ? 'destructive'
-                                            : 'default'
-                                        }
-                                        >
-                                        {analysis.isDeepfake ? (
-                                            <AlertCircle className="h-4 w-4" />
-                                        ) : (
-                                            <CheckCircle2 className="h-4 w-4" />
-                                        )}
-                                        <AlertTitle>
-                                            {analysis.isDeepfake
-                                            ? 'Deepfake Characteristics Detected'
-                                            : 'Media Appears to be Authentic'}
-                                        </AlertTitle>
-                                        <AlertDescription>
-                                            {analysis.explanation}
-                                        </AlertDescription>
-                                        </Alert>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Upload Media File</CardTitle>
+            <CardDescription>
+              Select a video or audio file from your device.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div
+              {...getRootProps()}
+              className={`flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 transition-colors hover:bg-muted/80 ${
+                isDragActive ? 'border-primary bg-primary/10' : ''
+              }`}
+            >
+              <input {...getInputProps()} />
+              {preview && file ? (
+                <div className="relative h-full w-full p-4">
+                  {isVideo ? (
+                     <video src={preview} className="h-full w-full rounded-lg object-contain" />
+                  ): (
+                    <div className="flex h-full flex-col items-center justify-center text-center">
+                        <Mic className="h-12 w-12 text-muted-foreground" />
+                        <p className="mt-2 font-medium text-foreground">{file.name}</p>
+                        <p className="text-sm text-muted-foreground">{Math.round(file.size / 1024)} KB</p>
+                    </div>
+                  )}
+                </div>
 
-                                        <Card>
-                                        <CardHeader>
-                                            <CardTitle className="text-base">Confidence Score</CardTitle>
-                                        </CardHeader>
-                                        <CardContent>
-                                            <p className={`text-3xl font-bold ${analysis.isDeepfake ? 'text-destructive' : 'text-green-600'}`}>
-                                            {Math.round(analysis.confidenceScore * 100)}%
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {analysis.isDeepfake ? 'Confident it is a deepfake' : 'Confident it is authentic'}
-                                            </p>
-                                        </CardContent>
-                                        </Card>
-                                    </div>
-                                    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
-                                        {item.mediaType === 'video' ? (
-                                             <video key={item.mediaUrl} controls poster={item.posterUrl} className='w-full h-full object-cover'>
-                                                <source src={item.mediaUrl} type="video/mp4" />
-                                                Your browser does not support the video tag.
-                                            </video>
-                                        ) : (
-                                            <div className='flex flex-col items-center justify-center h-full bg-muted-foreground/10'>
-                                                <Mic className='h-16 w-16 text-muted-foreground'/>
-                                                <audio key={item.mediaUrl} controls className='w-[90%] mt-4'>
-                                                    <source src={item.mediaUrl} type="audio/mpeg" />
-                                                    Your browser does not support the audio element.
-                                                </audio>
-                                            </div>
-                                        )}
-                                    </div>
-                                    </div>
-                                </DialogContent>
-                                </Dialog>
-                            )}
-                            </TableCell>
-                        </TableRow>
-                        );
-                    })
+              ) : (
+                <div className="text-center">
+                  <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
+                  {isDragActive ? (
+                    <p className="mt-2 text-sm font-semibold text-primary">
+                      Drop the file here...
+                    </p>
+                  ) : (
+                    <>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        <span className="font-semibold text-primary">
+                          Click to upload
+                        </span>{' '}
+                        or drag and drop
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Video (MP4, MOV) or Audio (MP3, WAV)
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+             {file && uploadProgress < 100 && (
+              <div className="mt-4">
+                <Progress value={uploadProgress} />
+                <p className='text-center text-sm text-muted-foreground mt-2'>Uploading "{file.name}"...</p>
+              </div>
+            )}
+            <Button onClick={handleAnalyze} disabled={isLoading || !file || uploadProgress < 100} className="mt-4 w-full">
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Video className="mr-2 h-4 w-4" />
+              )}
+              Analyze Media
+            </Button>
+          </CardContent>
+        </Card>
+        
+        <Card className="flex flex-col">
+          <CardHeader>
+            <CardTitle>Analysis Report</CardTitle>
+            <CardDescription>
+              Analysis results will be shown here.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-grow items-center justify-center">
+            {isLoading && (
+              <div className="flex h-full w-full items-center justify-center">
+                <div className="text-center">
+                  <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
+                  <p className="mt-4 text-muted-foreground">
+                    Analyzing media... This may take a moment.
+                  </p>
+                </div>
+              </div>
+            )}
+            {!isLoading && !analysisResult && (
+              <div className="flex h-full w-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50 p-8 text-center">
+                <div>
+                  <Video className="mx-auto h-12 w-12 text-muted-foreground" />
+                  <p className="mt-4 text-sm text-muted-foreground">
+                    Your results will be displayed once analysis is complete.
+                  </p>
+                </div>
+              </div>
+            )}
+            {analysisResult && (
+              <div className="w-full space-y-4">
+                <Alert variant={isDeepfake ? 'destructive' : 'default'}>
+                  {isDeepfake ? (
+                    <AlertCircle className="h-4 w-4" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  <AlertTitle>
+                    {isDeepfake
+                      ? 'Potential Deepfake Detected'
+                      : 'Media Appears Authentic'}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {analysisResult.explanation}
+                  </AlertDescription>
+                </Alert>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <Card>
+                        <CardHeader className="pb-2">
+                        <CardDescription>Confidence Score</CardDescription>
+                        <CardTitle className={`text-3xl ${isDeepfake ? 'text-destructive' : 'text-green-600'}`}>
+                            {Math.round(analysisResult.confidenceScore * 100)}%
+                        </CardTitle>
+                        </CardHeader>
+                    </Card>
+                    <Card>
+                        <CardHeader className="pb-2">
+                        <CardDescription>Verdict</CardDescription>
+                        <CardTitle className="text-3xl">
+                            {analysisResult.isDeepfake ? 'Deepfake' : 'Authentic'}
+                        </CardTitle>
+                        </CardHeader>
+                    </Card>
+                </div>
+
+                {preview && file && (
+                  <Card>
+                    <CardHeader>
+                        <CardTitle>Media Preview</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {isVideo ? (
+                        <video src={preview} controls className="w-full rounded-lg" />
+                      ) : (
+                        <audio src={preview} controls className="w-full" />
+                      )}
+                    </CardContent>
+                  </Card>
                 )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }
-
-    
