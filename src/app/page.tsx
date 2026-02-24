@@ -1,391 +1,158 @@
 'use client';
 
-import {
-  AlertCircle,
-  Info,
-  Loader2,
-  Mail,
-  MessageSquare,
-  RefreshCw,
-  ShieldCheck,
-  Smartphone,
-  Users,
-  XCircle,
+import { useEffect, useState, useMemo } from 'react';
+import { 
+  AlertCircle, 
+  ShieldCheck, 
+  Activity, 
+  TrendingUp, 
+  MapPin, 
+  MessageCircle,
+  Clock,
+  ExternalLink
 } from 'lucide-react';
-import { useState, useCallback, useEffect, useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, LabelList } from 'recharts';
-import { formatDistanceToNow } from 'date-fns';
-
-import type { AnalyzeMessageOutput } from '@/ai/flows/analyze-message-for-scam';
-import { analyzeMessageForScam } from '@/ai/flows/analyze-message-for-scam';
 import { PageHeader } from '@/components/page-header';
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { MOCK_MESSAGES } from '@/lib/mock-scams';
-import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 
-const chartConfig = {
-  threats: {
-    label: 'Threats',
-    color: 'hsl(var(--primary))',
-  },
+const MOCK_STATS = {
+  analyzed: 12842,
+  scams: 412,
+  reports: 89,
 };
 
-type MessageWithAnalysis = (typeof MOCK_MESSAGES)[0] & {
-  analysis?: AnalyzeMessageOutput;
-  isLoading: boolean;
-  error?: boolean;
-};
+const TRENDING_SCAMS = [
+  { type: 'Crypto Phishing', count: 42, color: 'text-red-500' },
+  { type: 'Job Offer Fraud', count: 28, color: 'text-orange-500' },
+  { type: 'Package Delivery', count: 19, color: 'text-yellow-500' },
+];
 
-const SourceIcon = ({ source }: { source: string }) => {
-  switch (source) {
-    case 'email':
-      return <Mail className="h-5 w-5 text-muted-foreground" />;
-    case 'sms':
-      return <MessageSquare className="h-5 w-5 text-muted-foreground" />;
-    case 'social-media':
-      return <Users className="h-5 w-5 text-muted-foreground" />;
-    case 'whatsapp':
-        return <MessageSquare className="h-5 w-5 text-muted-foreground" />;
-    default:
-      return <Smartphone className="h-5 w-5 text-muted-foreground" />;
-  }
-};
+const RECENT_FEED = [
+  { id: 1, type: 'Phishing', location: 'New York', status: 'High Risk', time: '2m ago' },
+  { id: 2, type: 'Safe', location: 'London', status: 'Verified', time: '5m ago' },
+  { id: 3, type: 'Deepfake', location: 'Mumbai', status: 'Critical', time: '12m ago' },
+  { id: 4, type: 'SMS Scam', location: 'Sydney', status: 'Suspected', time: '15m ago' },
+];
 
 export default function DashboardPage() {
-  const [messages, setMessages] = useState<MessageWithAnalysis[]>([]);
-  const [activeDialogMessage, setActiveDialogMessage] = useState<MessageWithAnalysis | null>(null);
-  const { toast } = useToast();
-
-  const handleAnalyze = useCallback(async (messageToAnalyze: MessageWithAnalysis) => {
-    // Prevent re-analyzing
-    if (messageToAnalyze.analysis) return;
-  
-    // Set loading state for the specific message
-    setMessages(prev => 
-      prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: true, error: false } : m)
-    );
-  
-    try {
-      const result = await analyzeMessageForScam({
-        messageContent: messageToAnalyze.content,
-        sourceApp: messageToAnalyze.source,
-        sender: messageToAnalyze.sender,
-      });
-
-      setMessages(prev => 
-        prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: false, analysis: result } : m)
-      );
-
-      if (result.isScam) {
-        toast({
-          variant: 'destructive',
-          title: `Threat Detected: ${result.scamCategory}`,
-          description: result.explanation.substring(0, 100) + '...',
-        });
-      }
-
-    } catch (error) {
-      console.error(`Error analyzing message ${messageToAnalyze.id}:`, error);
-      setMessages(prev => 
-        prev.map(m => m.id === messageToAnalyze.id ? { ...m, isLoading: false, error: true } : m)
-      );
-    }
-  }, [toast]);
+  const [stats, setStats] = useState({ analyzed: 0, scams: 0, reports: 0 });
 
   useEffect(() => {
-    const initialMessages = MOCK_MESSAGES.map(m => ({
-      ...m,
-      isLoading: false, 
-      error: false,
-    })).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    setMessages(initialMessages);
-
-    initialMessages.forEach(msg => {
-      handleAnalyze(msg);
-    });
-  }, [handleAnalyze]);
-
-
-  const chartData = useMemo(() => {
-    const threatsBySource: Record<string, number> = { Email: 0, SMS: 0, 'Social Media': 0, Other: 0};
-    messages.forEach(msg => {
-      if (msg.analysis?.isScam) {
-        if (msg.source === 'email') threatsBySource.Email++;
-        else if (msg.source === 'sms') threatsBySource.SMS++;
-        else if (msg.source === 'social-media' || msg.source === 'whatsapp') threatsBySource['Social Media']++;
-        else threatsBySource.Other++;
-      }
-    });
-    return [
-      { source: 'Email', threats: threatsBySource.Email },
-      { source: 'SMS', threats: threatsBySource.SMS },
-      { source: 'Social', threats: threatsBySource['Social Media'] },
-      { source: 'Other', threats: threatsBySource.Other },
-    ].filter(d => d.threats > 0);
-  }, [messages]);
-
-  const { analyzedCount, scams, safe } = useMemo(() => {
-    const analyzedMessages = messages.filter(m => m.analysis);
-    return {
-        analyzedCount: analyzedMessages.length,
-        scams: analyzedMessages.filter(m => m.analysis?.isScam).length,
-        safe: analyzedMessages.filter(m => !m.analysis?.isScam).length,
-      };
-  }, [messages]);
-
+    // Simulated animated counters
+    const interval = setInterval(() => {
+      setStats(prev => ({
+        analyzed: Math.min(MOCK_STATS.analyzed, prev.analyzed + 123),
+        scams: Math.min(MOCK_STATS.scams, prev.scams + 5),
+        reports: Math.min(MOCK_STATS.reports, prev.reports + 2),
+      }));
+    }, 20);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
-    <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
-      <PageHeader
-        title="Dashboard"
-        description="Your central hub for real-time scam detection and analysis."
-      />
-
-       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Scams Detected</CardTitle>
-              <AlertCircle className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{scams}</div>
-              <p className="text-xs text-muted-foreground">
-                From {analyzedCount} analyzed messages
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Safe Messages</CardTitle>
-              <ShieldCheck className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{safe}</div>
-              <p className="text-xs text-muted-foreground">
-                From {analyzedCount} analyzed messages
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Analyzed</CardTitle>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-4 w-4 text-muted-foreground"
-              >
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-              </svg>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{analyzedCount}</div>
-              <p className="text-xs text-muted-foreground">
-                messages scanned in real-time
-              </p>
-            </CardContent>
-          </Card>
+    <main className="flex flex-1 flex-col gap-6 p-6">
+      <div className="flex items-center justify-between">
+        <PageHeader 
+          title="Intelligence Dashboard" 
+          description="Global real-time scam surveillance and risk monitoring."
+        />
+        <Badge variant="outline" className="h-8 border-primary/50 text-primary animate-pulse-fast">
+          <Activity className="mr-2 h-4 w-4" /> LIVE MONITORING
+        </Badge>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Real-time Message Feed</CardTitle>
-            <CardDescription>
-              Incoming messages from your connected apps are analyzed automatically.
-            </CardDescription>
+      <div className="grid gap-6 md:grid-cols-3">
+        <Card className="border-primary/20 bg-card/40 backdrop-blur">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Analyzed</CardTitle>
+            <Activity className="h-4 w-4 text-primary" />
           </CardHeader>
-          <CardContent className="max-h-[600px] overflow-y-auto">
-            <Table>
-              <TableHeader className='sticky top-0 bg-card'>
-                <TableRow>
-                  <TableHead className="w-[50px]"></TableHead>
-                  <TableHead className="w-[180px]">From</TableHead>
-                  <TableHead>Message</TableHead>
-                  <TableHead className="w-[150px] text-center">Category</TableHead>
-                  <TableHead className="w-[150px] text-right">Status</TableHead>
-                  <TableHead className="w-[120px] text-right">Received</TableHead>
-                  <TableHead className="w-[120px] text-center">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {messages.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
-                      <div className='flex items-center justify-center'>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Waiting for incoming messages...
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  messages.map((message) => {
-                    const analysis = message.analysis;
-                    return (
-                      <TableRow key={message.id}>
-                        <TableCell>
-                          <SourceIcon source={message.source} />
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          <div className="truncate">{message.sender}</div>
-                          <div className="text-xs text-muted-foreground truncate">{message.title}</div>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground max-w-[300px] truncate">
-                          {message.content}
-                        </TableCell>
-                        <TableCell className="text-center">
-                           {analysis?.isScam ? (
-                            <span className="font-medium text-destructive">{analysis.scamCategory || 'Uncategorized'}</span>
-                          ) : (
-                            analysis ? <span className="text-muted-foreground">-</span> : null
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                           {message.isLoading ? (
-                            <div className="flex items-center justify-end gap-2 text-muted-foreground">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              <span>Scanning...</span>
-                            </div>
-                          ) : message.error ? (
-                            <div className="flex items-center justify-end gap-2 text-destructive">
-                              <XCircle className="h-4 w-4" />
-                              <span>Failed</span>
-                            </div>
-                          ) : analysis?.isScam ? (
-                            <div className="flex items-center justify-end gap-2 text-destructive">
-                              <AlertCircle className="h-4 w-4" />
-                              <span>Risk Detected</span>
-                            </div>
-                          ) : analysis ? (
-                            <div className="flex items-center justify-end gap-2 text-green-600">
-                              <ShieldCheck className="h-4 w-4" />
-                              <span>Safe</span>
-                            </div>
-                          ) : null }
-                        </TableCell>
-                        <TableCell className="text-right text-sm text-muted-foreground">
-                          {formatDistanceToNow(new Date(message.timestamp), { addSuffix: true })}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {analysis ? (
-                             <Dialog open={activeDialogMessage?.id === message.id} onOpenChange={(isOpen) => !isOpen && setActiveDialogMessage(null)}>
-                              <DialogTrigger asChild>
-                                <Button variant="ghost" size="sm" onClick={() => setActiveDialogMessage(message)}>
-                                  <Info className="mr-2 h-4 w-4" /> View
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent>
-                                <DialogHeader>
-                                  <DialogTitle>Analysis for "{message.title}"</DialogTitle>
-                                  <DialogDescription>
-                                    From: {message.sender}
-                                  </DialogDescription>
-                                </DialogHeader>
-                                <div className="space-y-4">
-                                  <Alert variant={analysis.isScam ? 'destructive' : 'default'}>
-                                    {analysis.isScam ? <AlertCircle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-                                    <AlertTitle>
-                                      {analysis.isScam ? `Potential Scam: ${analysis.scamCategory}` : 'Message Appears to be Safe'}
-                                    </AlertTitle>
-                                    <AlertDescription>
-                                      {analysis.explanation}
-                                    </AlertDescription>
-                                  </Alert>
-                                </div>
-                              </DialogContent>
-                            </Dialog>
-                          ) : (
-                             <Button variant="ghost" size="sm" disabled>
-                               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> ...
-                             </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
+          <CardContent>
+            <div className="text-3xl font-bold neon-text-primary">{stats.analyzed.toLocaleString()}</div>
+            <p className="text-xs text-muted-foreground">+12% from last hour</p>
           </CardContent>
         </Card>
-        <Card>
-            <CardHeader>
-              <CardTitle>Threats by Source</CardTitle>
-              <CardDescription>A breakdown of detected threats by origin.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {chartData.length > 0 ? (
-                <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                  <BarChart accessibilityLayer data={chartData} layout="vertical" margin={{left: 10, right: 40}}>
-                    <CartesianGrid horizontal={false} />
-                    <YAxis 
-                      dataKey="source" 
-                      type="category" 
-                      tickLine={false} 
-                      axisLine={false}
-                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                    />
-                    <XAxis dataKey="threats" type="number" hide />
-                    <ChartTooltip
-                      cursor={{ fill: 'hsl(var(--accent))' }}
-                      content={<ChartTooltipContent hideLabel />}
-                    />
-                    <Bar dataKey="threats" fill="hsl(var(--primary))" radius={4}>
-                       <LabelList 
-                          dataKey="threats" 
-                          position="right" 
-                          offset={8} 
-                          className="fill-foreground font-medium"
-                          fontSize={12}
-                        />
-                    </Bar>
-                  </BarChart>
-                </ChartContainer>
-              ) : (
-                <div className="flex h-[250px] w-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
-                  <div className="text-center">
-                    <ShieldCheck className="mx-auto h-12 w-12 text-muted-foreground" />
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      No threats detected yet.
-                    </p>
+        <Card className="border-destructive/20 bg-card/40 backdrop-blur">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Scams Blocked</CardTitle>
+            <ShieldCheck className="h-4 w-4 text-accent" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-accent neon-text-accent">{stats.scams}</div>
+            <p className="text-xs text-muted-foreground">Protecting 10k+ users</p>
+          </CardContent>
+        </Card>
+        <Card className="border-accent/20 bg-card/40 backdrop-blur">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Active Reports</CardTitle>
+            <AlertCircle className="h-4 w-4 text-destructive" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-destructive">{stats.reports}</div>
+            <p className="text-xs text-muted-foreground">Community powered</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2 border-primary/10 bg-card/30">
+          <CardHeader>
+            <CardTitle>Global Threat Intelligence Feed</CardTitle>
+            <CardDescription>Real-time analysis stream from worldwide sources.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="h-[300px]">
+              <div className="space-y-4">
+                {RECENT_FEED.map(item => (
+                  <div key={item.id} className="flex items-center justify-between rounded-lg border border-primary/5 bg-primary/5 p-4 transition-colors hover:bg-primary/10">
+                    <div className="flex items-center gap-4">
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-full ${item.status === 'Verified' ? 'bg-accent/10 text-accent' : 'bg-destructive/10 text-destructive'}`}>
+                        {item.status === 'Verified' ? <ShieldCheck className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{item.type} Detected</p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" /> {item.location}
+                          <Clock className="h-3 w-3 ml-2" /> {item.time}
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant={item.status === 'Verified' ? 'secondary' : 'destructive'} className="uppercase">
+                      {item.status}
+                    </Badge>
                   </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+
+        <Card className="border-primary/10 bg-card/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" /> Trending Threats
+            </CardTitle>
+            <CardDescription>Current most active scam vectors.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {TRENDING_SCAMS.map(scam => (
+              <div key={scam.type} className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">{scam.type}</span>
+                  <span className={scam.color}>{scam.count}% rise</span>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+                <Progress value={scam.count} className="h-1" />
+              </div>
+            ))}
+            <div className="rounded-lg bg-primary/5 p-4 text-xs text-muted-foreground">
+              <p className="font-semibold text-primary mb-1">AI INSIGHT</p>
+              "Crypto Phishing" attempts have surged by 42% in the last 24 hours. Users are advised to double-check wallet permissions.
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </main>
   );
