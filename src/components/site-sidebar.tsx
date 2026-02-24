@@ -10,7 +10,8 @@ import {
   Brain,
   ShieldAlert,
   LogOut,
-  Zap
+  Zap,
+  Plug
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -34,6 +35,7 @@ const menuItems = [
   { href: '/video-deepfake-detector', icon: Video, label: 'Forensics' },
   { href: '/reports', icon: AlertTriangle, label: 'Reports' },
   { href: '/awareness', icon: Brain, label: 'Training' },
+  { href: '/integrations', icon: Plug, label: 'Integrations' },
 ];
 
 function SidebarMenuButton({
@@ -126,7 +128,7 @@ export function SiteSidebar() {
           variant="ghost" 
           className={cn(
             "w-full justify-start gap-4 text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-xl px-3",
-            sidebarState === 'collapsed' && !isMobile && "justify-center p-0"
+            sidebarState === 'collapsed' && !isMobile && "hidden"
           )}
           onClick={handleLogout}
         >
