@@ -15,7 +15,8 @@ import {
   Smartphone,
   MessageCircle,
   Send,
-  Filter
+  Filter,
+  ArrowRight
 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,7 +24,9 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { CyberReportModal } from '@/components/cyber-report-modal';
 
 type Platform = 'SMS' | 'Email' | 'WhatsApp' | 'Telegram';
 
@@ -63,6 +66,7 @@ export default function DashboardPage() {
   const [messages, setMessages] = useState<AnalyzedMessage[]>([]);
   const [stats, setStats] = useState({ total: 0, highRisk: 0, suspicious: 0 });
   const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [reportTarget, setReportTarget] = useState<AnalyzedMessage | null>(null);
 
   const calculateTrustScore = (text: string) => {
     const suspiciousWords = ['urgent', 'otp', 'verify', 'click now', 'limited offer', 'gift card', 'win', 'prize', 'bank details', 'verify', 'immediately', 'delayed'];
@@ -103,7 +107,6 @@ export default function DashboardPage() {
 
     setMessages(prev => [newMessage, ...prev].slice(0, 50));
 
-    // Simulate scanning flow
     setTimeout(() => {
       const { score, risk, explanation } = calculateTrustScore(template.text);
       setMessages(prev => prev.map(m => 
@@ -232,17 +235,30 @@ export default function DashboardPage() {
                             "{msg.text}"
                           </p>
                           {!msg.isScanning && (
-                            <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
-                              <Badge className={cn(
-                                "text-[10px] h-5 font-black uppercase tracking-tight px-2",
-                                msg.risk === 'Safe' ? 'bg-secondary text-white' : 
-                                msg.risk === 'Suspicious' ? 'bg-orange-500 text-white' : 'bg-primary text-white'
-                              )}>
-                                {msg.risk}
-                              </Badge>
-                              <span className="text-[10px] font-medium text-muted-foreground italic">
-                                AI Explanation: {msg.explanation}
-                              </span>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-4 animate-in fade-in slide-in-from-left-2 duration-300">
+                              <div className="flex items-center gap-2">
+                                <Badge className={cn(
+                                  "text-[10px] h-5 font-black uppercase tracking-tight px-2",
+                                  msg.risk === 'Safe' ? 'bg-secondary text-white' : 
+                                  msg.risk === 'Suspicious' ? 'bg-orange-500 text-white' : 'bg-primary text-white'
+                                )}>
+                                  {msg.risk}
+                                </Badge>
+                                <span className="text-[10px] font-medium text-muted-foreground italic">
+                                  AI Explanation: {msg.explanation}
+                                </span>
+                              </div>
+                              
+                              {msg.risk === 'High Risk' && (
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-7 text-[10px] font-black border-primary/30 text-primary hover:bg-primary/5 rounded-lg px-2"
+                                  onClick={() => setReportTarget(msg)}
+                                >
+                                  <AlertTriangle className="mr-1 h-3 w-3" /> Report to Cyber Cell
+                                </Button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -315,6 +331,12 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <CyberReportModal 
+        isOpen={!!reportTarget} 
+        onClose={() => setReportTarget(null)} 
+        message={reportTarget} 
+      />
     </main>
   );
 }
