@@ -9,7 +9,8 @@ import {
   AlertTriangle,
   Brain,
   ShieldAlert,
-  LogOut
+  LogOut,
+  Zap
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -27,12 +28,12 @@ import { useToast } from '@/hooks/use-toast';
 import { Separator } from './ui/separator';
 
 const menuItems = [
-  { href: '/', icon: LayoutDashboard, label: 'Intelligence' },
-  { href: '/trust-score', icon: ShieldAlert, label: 'Trust Engine' },
-  { href: '/qr-scanner', icon: QrCode, label: 'QR Scanner' },
+  { href: '/', icon: LayoutDashboard, label: 'Live Intelligence' },
+  { href: '/trust-score', icon: Zap, label: 'Trust Engine' },
+  { href: '/qr-scanner', icon: QrCode, label: 'QR Intelligence' },
   { href: '/video-deepfake-detector', icon: Video, label: 'Forensics' },
   { href: '/reports', icon: AlertTriangle, label: 'Reports' },
-  { href: '/awareness', icon: Brain, label: 'Awareness' },
+  { href: '/awareness', icon: Brain, label: 'Training' },
 ];
 
 function SidebarMenuButton({
@@ -55,17 +56,18 @@ function SidebarMenuButton({
           asChild
           variant={isActive ? 'secondary' : 'ghost'}
           className={cn(
-            'h-11 justify-start gap-4 border-l-2 border-transparent transition-all',
-            isActive && 'border-primary bg-primary/10 text-primary',
-            sidebarState === 'collapsed' && 'h-11 w-11 justify-center p-0'
+            'h-12 justify-start gap-4 transition-all rounded-xl mb-1 px-3',
+            isActive && 'bg-secondary/10 text-secondary hover:bg-secondary/15',
+            !isActive && 'text-muted-foreground hover:bg-muted',
+            sidebarState === 'collapsed' && 'justify-center p-0'
           )}
           onClick={() => setOpenMobile(false)}
         >
           <Link href={href}>
-            <Icon className={cn("h-5 w-5 shrink-0", isActive && "neon-text-primary")} />
+            <Icon className={cn("h-5 w-5 shrink-0", isActive && "text-secondary")} />
             <span
               className={cn(
-                'truncate font-medium',
+                'truncate font-semibold text-sm',
                 sidebarState === 'collapsed' && 'hidden'
               )}
             >
@@ -92,19 +94,21 @@ export function SiteSidebar() {
   const handleLogout = () => {
     localStorage.removeItem('hawk-eye-auth');
     toast({
-      title: 'Signed Out',
-      description: 'You have been disconnected from HawkEye.',
+      title: 'Session Ended',
+      description: 'You have been logged out of the demo environment.',
     });
     router.push('/login');
   };
 
   const SidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-col gap-6 p-4">
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex flex-col gap-10 p-6">
         <Link href="/" className="flex items-center gap-3 px-2">
-          <HawkEyeIcon className="size-8 shrink-0 text-primary neon-text-primary" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/20">
+            <HawkEyeIcon className="size-6 shrink-0 text-white" />
+          </div>
           <span className={cn(
-            "text-xl font-bold tracking-tighter text-foreground neon-text-primary",
+            "text-xl font-black tracking-tighter text-foreground",
             sidebarState === 'collapsed' && !isMobile && "hidden"
           )}>
             HAWKEYE
@@ -117,24 +121,23 @@ export function SiteSidebar() {
         </nav>
       </div>
       
-      <div className="mt-auto p-4 space-y-4">
-        <Separator className="bg-primary/10" />
+      <div className="mt-auto p-6 space-y-6">
         <Button 
           variant="ghost" 
           className={cn(
-            "w-full justify-start gap-4 text-muted-foreground hover:text-destructive",
+            "w-full justify-start gap-4 text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-xl px-3",
             sidebarState === 'collapsed' && !isMobile && "justify-center p-0"
           )}
           onClick={handleLogout}
         >
           <LogOut className="h-5 w-5" />
-          <span className={cn(sidebarState === 'collapsed' && !isMobile && "hidden")}>Disconnect</span>
+          <span className={cn("font-semibold text-sm", sidebarState === 'collapsed' && !isMobile && "hidden")}>Log Out</span>
         </Button>
         <Button
           variant="ghost"
           size="icon"
           className={cn(
-            'hidden h-8 w-full md:flex',
+            'hidden h-10 w-full md:flex rounded-xl bg-muted/50 hover:bg-muted',
             sidebarState === 'collapsed' && 'justify-center'
           )}
           onClick={toggleSidebar}
@@ -152,8 +155,8 @@ export function SiteSidebar() {
   return (
     <div
       className={cn(
-        'group/sidebar fixed inset-y-0 z-40 hidden h-svh flex-col border-r border-primary/10 bg-card transition-[width] duration-300 md:flex',
-        sidebarState === 'expanded' ? 'w-60' : 'w-14'
+        'group/sidebar fixed inset-y-0 z-40 hidden h-svh flex-col border-r border-border/50 bg-white transition-[width] duration-300 md:flex',
+        sidebarState === 'expanded' ? 'w-64' : 'w-20'
       )}
       data-state={sidebarState}
     >

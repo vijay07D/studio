@@ -5,12 +5,14 @@ type PageHeaderProps = {
 
 export function PageHeader({ title, description }: PageHeaderProps) {
   return (
-    <div className="mb-6">
-      <h1 className="font-headline text-3xl font-bold tracking-tight text-foreground">
+    <div className="space-y-1">
+      <h1 className="font-headline text-3xl font-black tracking-tight text-foreground">
         {title}
       </h1>
       {description && (
-        <p className="mt-1 text-lg text-muted-foreground">{description}</p>
+        <p className="text-sm font-medium text-muted-foreground tracking-tight">
+          {description}
+        </p>
       )}
     </div>
   );

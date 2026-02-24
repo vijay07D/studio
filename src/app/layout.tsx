@@ -4,8 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { AppLayout } from '@/components/app-layout';
 
 export const metadata: Metadata = {
-  title: 'HawkEye | AI Scam Intelligence',
-  description: 'Next-generation AI platform for scam detection and digital forensics.',
+  title: 'HawkEye | AI Trust Intelligence',
+  description: 'Professional AI platform for real-time scam detection and security monitoring.',
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
